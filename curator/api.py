@@ -250,6 +250,18 @@ class ApiHandler(BaseHTTPRequestHandler):
                 raise ApiError(404, "not_found", "Exemplo não encontrado.")
             self._validate_identifier(identifier)
             return "static", "index.html", {"GET", "HEAD"}
+        if path == "/fontes" or path == "/fontes/":
+            return "static", "index.html", {"GET", "HEAD"}
+        if path.startswith("/fontes/"):
+            identifier = unquote(path[len("/fontes/") :])
+            if identifier.endswith("/"):
+                identifier = identifier[:-1]
+            if not identifier or "/" in identifier:
+                raise ApiError(404, "not_found", "Fonte não encontrada.")
+            self._validate_identifier(identifier)
+            return "static", "index.html", {"GET", "HEAD"}
+        if path == "/integridade" or path == "/integridade/":
+            return "static", "index.html", {"GET", "HEAD"}
         if path.startswith("/ui/"):
             return "static", path[len("/ui/") :], {"GET", "HEAD"}
         raise ApiError(404, "not_found", "Rota não encontrada.")
