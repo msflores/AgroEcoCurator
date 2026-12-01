@@ -32,16 +32,14 @@
           <span class="nav-glyph" aria-hidden="true">▤</span>
           <span class="nav-label">Exemplos</span>
         </a>
-        <span class="nav-item nav-item--disabled" data-nav="sources" aria-disabled="true">
+        <a class="nav-item" href="/fontes" data-nav="sources" data-internal>
           <span class="nav-glyph" aria-hidden="true">▥</span>
           <span class="nav-label">Fontes</span>
-          <span class="nav-tag">Fase 3B.2</span>
-        </span>
-        <span class="nav-item nav-item--disabled" data-nav="integrity" aria-disabled="true">
+        </a>
+        <a class="nav-item" href="/integridade" data-nav="integrity" data-internal>
           <span class="nav-glyph" aria-hidden="true">◫</span>
           <span class="nav-label">Integridade</span>
-          <span class="nav-tag">Fase 3B.2</span>
-        </span>
+        </a>
       </nav>
 
       <div class="sidebar-note">
@@ -455,6 +453,171 @@
 
           <div class="list-status" id="detail-status" aria-live="polite"></div>
           <div id="example-content" aria-busy="false"></div>
+
+          <footer class="page-footer">
+            <p>AgroEco Curator · leitura local em <code>127.0.0.1</code> · sem escrita na Base de Datasets.</p>
+          </footer>
+        </section>
+
+        <section class="view" id="view-sources" aria-labelledby="view-sources-title" hidden>
+          <div class="page-heading">
+            <div>
+              <p class="section-kicker">Fontes</p>
+              <h2 id="view-sources-title">Catálogo de fontes</h2>
+              <p>Explore as fontes registradas no catálogo, seu uso pelo piloto e a elegibilidade declarada. Uma fonte elegível não torna automaticamente elegível o exemplo que a utiliza.</p>
+            </div>
+            <p class="page-stamp" id="sources-stamp">Carregando fontes…</p>
+          </div>
+
+          <section class="section section--tight" aria-labelledby="sources-indicators-title">
+            <div class="section-head">
+              <div>
+                <h3 id="sources-indicators-title">Panorama do catálogo</h3>
+              </div>
+              <p class="section-note">Indicadores fornecidos por <code>/api/summary</code>.</p>
+            </div>
+            <div class="metric-strip metric-strip--five" id="sources-indicators"></div>
+            <p class="section-footnote" id="sources-indicators-note"></p>
+          </section>
+
+          <section class="section section--tight" aria-labelledby="sources-filters-title">
+            <div class="section-head">
+              <div>
+                <h3 id="sources-filters-title">Busca e filtros</h3>
+              </div>
+              <p class="section-note">A busca, os filtros, a ordenação e a paginação são processados pelo servidor.</p>
+            </div>
+
+            <form class="filter-form" id="sources-filter-form" role="search" aria-labelledby="sources-filters-title">
+              <div class="search-row">
+                <label class="field field--search" for="sources-search">
+                  <span class="field-label">Buscar</span>
+                  <input id="sources-search" name="q" type="search" autocomplete="off" spellcheck="false" placeholder="ID, título, autoria, instituição ou tópico">
+                </label>
+                <button class="button button--primary" type="submit" id="sources-search-button">Buscar</button>
+                <button class="button button--quiet" type="button" id="sources-clear">Limpar filtros</button>
+              </div>
+
+              <details class="filter-panel" id="sources-filter-panel">
+                <summary>
+                  <span>Filtros avançados</span>
+                  <span class="filter-count" id="sources-filter-count">0 ativos</span>
+                </summary>
+                <div class="filter-grid" id="sources-filters">
+                  <p class="empty-state">Carregando opções de filtro…</p>
+                </div>
+                <div class="filter-foot">
+                  <label class="field" for="sources-sort">
+                    <span class="field-label">Ordenar por</span>
+                    <select id="sources-sort" name="sort">
+                      <option value="source_id">ID</option>
+                      <option value="title">Título</option>
+                      <option value="source_type">Tipo</option>
+                      <option value="institution">Instituição</option>
+                      <option value="year">Ano</option>
+                      <option value="rights_status">Direitos</option>
+                      <option value="eligible_for_1a">Elegibilidade 1A</option>
+                      <option value="used_by_pilot">Uso no piloto</option>
+                    </select>
+                  </label>
+                  <label class="field" for="sources-order">
+                    <span class="field-label">Direção</span>
+                    <select id="sources-order" name="order">
+                      <option value="asc">Crescente</option>
+                      <option value="desc">Decrescente</option>
+                    </select>
+                  </label>
+                  <label class="field" for="sources-page-size">
+                    <span class="field-label">Por página</span>
+                    <select id="sources-page-size" name="limit">
+                      <option value="10">10</option>
+                      <option value="25" selected>25</option>
+                      <option value="50">50</option>
+                    </select>
+                  </label>
+                  <button class="button button--small" type="button" id="sources-apply">Aplicar filtros</button>
+                </div>
+              </details>
+            </form>
+
+            <div class="list-status" id="sources-status" aria-live="polite"></div>
+
+            <div class="result-bar">
+              <p class="result-count" id="sources-count">—</p>
+              <p class="result-page" id="sources-page-label"></p>
+            </div>
+
+            <div class="table-wrap sources-table-wrap">
+              <table class="data-table sources-table">
+                <caption class="visually-hidden">Lista de fontes do catálogo</caption>
+                <thead>
+                  <tr>
+                    <th scope="col" id="source-th-id">
+                      <button class="sort-button" type="button" data-source-sort="source_id">ID</button>
+                    </th>
+                    <th scope="col" id="source-th-title">
+                      <button class="sort-button" type="button" data-source-sort="title">Título</button>
+                    </th>
+                    <th scope="col" id="source-th-type">
+                      <button class="sort-button" type="button" data-source-sort="source_type">Tipo</button>
+                    </th>
+                    <th scope="col" id="source-th-institution">
+                      <button class="sort-button" type="button" data-source-sort="institution">Autoridade</button>
+                    </th>
+                    <th scope="col" id="source-th-year">
+                      <button class="sort-button" type="button" data-source-sort="year">Ano</button>
+                    </th>
+                    <th scope="col" id="source-th-rights">
+                      <button class="sort-button" type="button" data-source-sort="rights_status">Direitos</button>
+                    </th>
+                    <th scope="col" id="source-th-eligible">
+                      <button class="sort-button" type="button" data-source-sort="eligible_for_1a">Elegibilidade 1A</button>
+                    </th>
+                    <th scope="col" id="source-th-used">
+                      <button class="sort-button" type="button" data-source-sort="used_by_pilot">Uso no piloto</button>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody id="sources-tbody"></tbody>
+              </table>
+            </div>
+
+            <nav class="pagination" id="sources-pagination" aria-label="Paginação das fontes"></nav>
+            <p class="section-footnote">A elegibilidade da fonte (<code>eligible_for_1a</code>) avalia o direito de uso da fonte. Ela não autoriza automaticamente um exemplo e não substitui a elegibilidade, a revisão humana ou a decisão editorial do exemplo.</p>
+          </section>
+
+          <footer class="page-footer">
+            <p>AgroEco Curator · leitura local em <code>127.0.0.1</code> · sem escrita na Base de Datasets.</p>
+          </footer>
+        </section>
+
+        <section class="view" id="view-source" aria-labelledby="view-source-title" hidden>
+          <h2 class="visually-hidden" id="view-source-title">Ficha da fonte</h2>
+          <div class="detail-toolbar">
+            <a class="back-link" id="source-back" href="/fontes" data-internal>← Voltar ao catálogo</a>
+            <span class="detail-position">Somente leitura</span>
+          </div>
+
+          <div class="list-status" id="source-status" aria-live="polite"></div>
+          <div id="source-content" aria-busy="false"></div>
+
+          <footer class="page-footer">
+            <p>AgroEco Curator · leitura local em <code>127.0.0.1</code> · sem escrita na Base de Datasets.</p>
+          </footer>
+        </section>
+
+        <section class="view" id="view-integrity" aria-labelledby="view-integrity-title" hidden>
+          <div class="page-heading">
+            <div>
+              <p class="section-kicker">Integridade</p>
+              <h2 id="view-integrity-title">Integridade do snapshot</h2>
+              <p>Visão técnica das verificações executadas pelo carregador. A Base permanece a fonte da verdade; esta tela apenas apresenta o snapshot em memória.</p>
+            </div>
+            <p class="page-stamp" id="integrity-stamp">Carregando integridade…</p>
+          </div>
+
+          <div class="list-status" id="integrity-status" aria-live="polite"></div>
+          <div id="integrity-content" aria-busy="false"></div>
 
           <footer class="page-footer">
             <p>AgroEco Curator · leitura local em <code>127.0.0.1</code> · sem escrita na Base de Datasets.</p>

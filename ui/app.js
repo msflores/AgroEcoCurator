@@ -53,11 +53,16 @@ const els = {
   views: {
     overview: document.getElementById("view-overview"),
     examples: document.getElementById("view-examples"),
-    example: document.getElementById("view-example")
+    example: document.getElementById("view-example"),
+    sources: document.getElementById("view-sources"),
+    source: document.getElementById("view-source"),
+    integrity: document.getElementById("view-integrity")
   },
   nav: {
     overview: document.querySelector('[data-nav="overview"]'),
-    examples: document.querySelector('[data-nav="examples"]')
+    examples: document.querySelector('[data-nav="examples"]'),
+    sources: document.querySelector('[data-nav="sources"]'),
+    integrity: document.querySelector('[data-nav="integrity"]')
   },
   examples: {
     stamp: document.getElementById("examples-stamp"),
@@ -84,6 +89,37 @@ const els = {
     nav: document.getElementById("detail-nav"),
     status: document.getElementById("detail-status"),
     content: document.getElementById("example-content")
+  },
+  sourceCatalog: {
+    stamp: document.getElementById("sources-stamp"),
+    indicators: document.getElementById("sources-indicators"),
+    indicatorsNote: document.getElementById("sources-indicators-note"),
+    form: document.getElementById("sources-filter-form"),
+    search: document.getElementById("sources-search"),
+    searchButton: document.getElementById("sources-search-button"),
+    clear: document.getElementById("sources-clear"),
+    filterPanel: document.getElementById("sources-filter-panel"),
+    filters: document.getElementById("sources-filters"),
+    filterCount: document.getElementById("sources-filter-count"),
+    sort: document.getElementById("sources-sort"),
+    order: document.getElementById("sources-order"),
+    pageSize: document.getElementById("sources-page-size"),
+    apply: document.getElementById("sources-apply"),
+    status: document.getElementById("sources-status"),
+    count: document.getElementById("sources-count"),
+    pageLabel: document.getElementById("sources-page-label"),
+    tbody: document.getElementById("sources-tbody"),
+    pagination: document.getElementById("sources-pagination")
+  },
+  sourceDetail: {
+    back: document.getElementById("source-back"),
+    status: document.getElementById("source-status"),
+    content: document.getElementById("source-content")
+  },
+  integrityView: {
+    stamp: document.getElementById("integrity-stamp"),
+    status: document.getElementById("integrity-status"),
+    content: document.getElementById("integrity-content")
   }
 };
 
@@ -120,6 +156,40 @@ const detailState = {
   contextTotal: 0,
   contextIndex: -1,
   contextError: null,
+  loading: false,
+  error: null,
+  requestId: 0
+};
+
+const sourcesState = {
+  reference: null,
+  referencePromise: null,
+  referenceError: null,
+  summary: null,
+  summaryError: null,
+  items: null,
+  total: 0,
+  loading: false,
+  error: null,
+  requestId: 0,
+  listState: null,
+  snapshotId: null
+};
+
+const sourceDetailState = {
+  sourceId: null,
+  data: null,
+  context: new URLSearchParams(),
+  loading: false,
+  error: null,
+  requestId: 0
+};
+
+const integrityState = {
+  data: null,
+  meta: null,
+  envelopeMeta: null,
+  summary: null,
   loading: false,
   error: null,
   requestId: 0
@@ -255,7 +325,23 @@ const RIGHTS_STATUS_LABELS = {
   cleared_with_attribution: "Liberados com atribuição",
   pending: "Pendentes",
   mixed_pending: "Parcialmente pendentes",
+  blocked: "Bloqueados",
   official_text_no_copyright: "Texto oficial sem direito autoral"
+};
+
+const SOURCE_TYPE_LABELS = {
+  pdf: "PDF",
+  norma_oficial: "Norma oficial",
+  web: "Página web",
+  artigo: "Artigo",
+  tese: "Tese",
+  compendio: "Compêndio"
+};
+
+const SOURCE_INTEGRITY_LABELS = {
+  ok: "Recalculada sem divergência",
+  divergent: "Divergência no recálculo",
+  not_checked: "Não verificada"
 };
 
 const LICENSE_STATUS_LABELS = {
@@ -312,6 +398,28 @@ const LIST_FILTER_KEYS = [
   "source"
 ];
 const LIST_CONTEXT_KEYS = LIST_FILTER_KEYS.concat(["sort", "order", "limit", "offset"]);
+const SOURCE_FILTER_KEYS = [
+  "q",
+  "source_type",
+  "rights_status",
+  "eligible_for_1a",
+  "used_by_pilot",
+  "institution",
+  "language",
+  "topic"
+];
+const SOURCE_CONTEXT_KEYS = SOURCE_FILTER_KEYS.concat(["sort", "order", "limit", "offset"]);
+const SOURCE_SORT_FIELDS = [
+  "source_id",
+  "title",
+  "year",
+  "rights_status",
+  "eligible_for_1a",
+  "used_by_pilot",
+  "source_type",
+  "language",
+  "institution"
+];
 const SORTABLE_FIELDS = {
   example_id: true,
   category: true,
@@ -500,12 +608,105 @@ function licenseStatusLabel(value) {
   return LICENSE_STATUS_LABELS[value] || humanize(value);
 }
 
+function licenseDeclaredLabel(value) {
+  if (value === undefined || value === null || value === "") {
+    return null;
+  }
+  if (value === "license_not_declared") {
+    return "Não declarada no catálogo.";
+  }
+  if (value === "unknown" || value === "not_informed") {
+    return "Não informada no catálogo.";
+  }
+  if (LICENSE_STATUS_LABELS[value]) {
+    return LICENSE_STATUS_LABELS[value];
+  }
+  if (/^[a-z0-9_]+$/.test(String(value))) {
+    return humanize(value);
+  }
+  return String(value);
+}
+
 function productionMethodLabel(value) {
   return PRODUCTION_METHOD_LABELS[value] || humanize(value);
 }
 
 function sourceAuthorityLabel(value) {
   return SOURCE_AUTHORITY_LABELS[value] || humanize(value);
+}
+
+function sourceTypeLabel(value) {
+  return SOURCE_TYPE_LABELS[value] || humanize(value);
+}
+
+function sourceIntegrityLabel(value) {
+  return SOURCE_INTEGRITY_LABELS[value] || "Não verificada";
+}
+
+function sourceIntegrityTone(value) {
+  if (value === "ok") {
+    return "success";
+  }
+  if (value === "divergent") {
+    return "danger";
+  }
+  return "neutral";
+}
+
+function rightsTone(status) {
+  if (status === "cleared" || status === "cleared_with_attribution") {
+    return "success";
+  }
+  if (status === "official_text_no_copyright") {
+    return "info";
+  }
+  if (status === "pending" || status === "mixed_pending") {
+    return "warning";
+  }
+  if (status === "blocked") {
+    return "danger";
+  }
+  return "unverified";
+}
+
+function isPublicHttpUrl(value) {
+  if (typeof value !== "string") {
+    return false;
+  }
+  const text = value.trim();
+  if (!/^https?:\/\//i.test(text) || /\s/.test(text)) {
+    return false;
+  }
+  try {
+    const parsed = new URL(text);
+    return (parsed.protocol === "http:" || parsed.protocol === "https:") && Boolean(parsed.hostname);
+  } catch (error) {
+    return false;
+  }
+}
+
+function publicUrlLink(label, value) {
+  if (!isPublicHttpUrl(value)) {
+    return null;
+  }
+  return createElement("a", {
+    className: "external-link",
+    text: label || value,
+    attrs: {
+      href: value.trim(),
+      target: "_blank",
+      rel: "noopener noreferrer"
+    }
+  });
+}
+
+function safePathLabel(value) {
+  const text = value === undefined || value === null ? "" : String(value);
+  if (/^([A-Za-z]:[\\/]|[\\/])/.test(text)) {
+    const parts = text.split(/[\\/]/).filter(Boolean);
+    return parts.length ? parts[parts.length - 1] : "arquivo interno";
+  }
+  return text;
 }
 
 function resolutionStatusLabel(value) {
@@ -2111,6 +2312,811 @@ async function handleReload() {
   }
 }
 
+/* -------------------------------------------------------------- fontes */
+
+function normalizeSourceSortField(value) {
+  return SOURCE_SORT_FIELDS.indexOf(value) === -1 ? "source_id" : value;
+}
+
+function readSourceListState(params) {
+  const listState = {
+    q: (params.get("q") || "").trim(),
+    filters: {},
+    sort: normalizeSourceSortField(params.get("sort")),
+    order: params.get("order") === "desc" ? "desc" : "asc",
+    limit: normalizePageSize(params.get("limit")),
+    offset: Math.max(0, toInteger(params.get("offset"), 0))
+  };
+  SOURCE_FILTER_KEYS.forEach((key) => {
+    if (key === "q") {
+      return;
+    }
+    const value = params.get(key);
+    if (value !== null && value !== "") {
+      listState.filters[key] = value;
+    }
+  });
+  return listState;
+}
+
+function buildSourceApiParams(listState) {
+  const params = new URLSearchParams();
+  if (listState.q) {
+    params.set("q", listState.q);
+  }
+  Object.keys(listState.filters).forEach((key) => {
+    const value = listState.filters[key];
+    if (value !== undefined && value !== null && value !== "") {
+      params.set(key, value);
+    }
+  });
+  params.set("sort", listState.sort);
+  params.set("order", listState.order);
+  params.set("limit", String(listState.limit));
+  params.set("offset", String(listState.offset));
+  return params;
+}
+
+function buildSourceListUrl(listState) {
+  const params = new URLSearchParams();
+  if (listState.q) {
+    params.set("q", listState.q);
+  }
+  Object.keys(listState.filters).forEach((key) => {
+    const value = listState.filters[key];
+    if (value !== undefined && value !== null && value !== "") {
+      params.set(key, value);
+    }
+  });
+  if (listState.sort !== "source_id") {
+    params.set("sort", listState.sort);
+  }
+  if (listState.order !== "asc") {
+    params.set("order", listState.order);
+  }
+  if (listState.limit !== DEFAULT_PAGE_SIZE) {
+    params.set("limit", String(listState.limit));
+  }
+  if (listState.offset > 0) {
+    params.set("offset", String(listState.offset));
+  }
+  const query = params.toString();
+  return "/fontes" + (query ? "?" + query : "");
+}
+
+function sourceDetailUrl(sourceId, listState) {
+  const params = buildSourceListUrl(listState).split("?")[1] || "";
+  return "/fontes/" + encodeURIComponent(sourceId) + (params ? "?" + params : "");
+}
+
+function fetchSourceList(listState) {
+  const params = buildSourceApiParams(listState);
+  return fetchJson("/api/sources?" + params.toString());
+}
+
+function resetSourceReference() {
+  sourcesState.reference = null;
+  sourcesState.referencePromise = null;
+  sourcesState.referenceError = null;
+}
+
+function ensureSourceReference(force) {
+  if (!force && sourcesState.reference) {
+    return Promise.resolve(sourcesState.reference);
+  }
+  if (!force && sourcesState.referencePromise) {
+    return sourcesState.referencePromise;
+  }
+  sourcesState.referenceError = null;
+  const params = new URLSearchParams();
+  params.set("limit", String(REFERENCE_LIMIT));
+  params.set("sort", "source_id");
+  params.set("order", "asc");
+  sourcesState.referencePromise = fetchJson("/api/sources?" + params.toString())
+    .then((payload) => {
+      sourcesState.reference = {
+        items: payload.data.items || [],
+        total: Number(payload.data.total) || 0
+      };
+      sourcesState.referencePromise = null;
+      return sourcesState.reference;
+    })
+    .catch((error) => {
+      sourcesState.referencePromise = null;
+      sourcesState.referenceError = error;
+      throw error;
+    });
+  return sourcesState.referencePromise;
+}
+
+function sourceBooleanLabel(value, trueLabel, falseLabel) {
+  if (value === "true") {
+    return trueLabel;
+  }
+  if (value === "false") {
+    return falseLabel;
+  }
+  return humanize(value);
+}
+
+function sourceEligibilityLabel(value) {
+  return sourceBooleanLabel(value, "Elegível para 1A", "Não elegível para 1A");
+}
+
+function sourceUseLabel(value) {
+  return sourceBooleanLabel(value, "Utilizada no piloto", "Não utilizada no piloto");
+}
+
+function buildSourceFilterDefinitions(items) {
+  const values = {
+    source_type: [],
+    rights_status: [],
+    eligible_for_1a: [],
+    used_by_pilot: [],
+    institution: [],
+    language: [],
+    topic: []
+  };
+  items.forEach((item) => {
+    values.source_type.push(item.source_type);
+    values.rights_status.push(item.rights_status);
+    if (item.eligible_for_1a !== undefined && item.eligible_for_1a !== null) {
+      values.eligible_for_1a.push(String(item.eligible_for_1a));
+    }
+    if (item.used_by_pilot !== undefined && item.used_by_pilot !== null) {
+      values.used_by_pilot.push(String(item.used_by_pilot));
+    }
+    values.institution.push(item.institution);
+    values.language.push(item.language);
+    (item.topics || []).forEach((topic) => values.topic.push(topic));
+  });
+  return [
+    {
+      key: "source_type",
+      label: "Tipo",
+      values: sortedValues(values.source_type, sourceTypeLabel),
+      labeler: sourceTypeLabel
+    },
+    {
+      key: "rights_status",
+      label: "Direitos",
+      values: sortedValues(values.rights_status, rightsStatusLabel),
+      labeler: rightsStatusLabel
+    },
+    {
+      key: "eligible_for_1a",
+      label: "Elegibilidade 1A",
+      values: sortedValues(values.eligible_for_1a, sourceEligibilityLabel),
+      labeler: sourceEligibilityLabel
+    },
+    {
+      key: "used_by_pilot",
+      label: "Uso no piloto",
+      values: sortedValues(values.used_by_pilot, sourceUseLabel),
+      labeler: sourceUseLabel
+    },
+    {
+      key: "institution",
+      label: "Instituição",
+      values: sortedValues(values.institution, String),
+      labeler: (value) => String(value)
+    },
+    {
+      key: "language",
+      label: "Idioma",
+      values: sortedValues(values.language, String),
+      labeler: (value) => String(value)
+    },
+    {
+      key: "topic",
+      label: "Tópico",
+      values: sortedValues(values.topic, String),
+      labeler: (value) => String(value)
+    }
+  ];
+}
+
+function updateSourceFilterCount(listState) {
+  let count = listState.q ? 1 : 0;
+  Object.keys(listState.filters).forEach((key) => {
+    if (listState.filters[key]) {
+      count += 1;
+    }
+  });
+  setText(els.sourceCatalog.filterCount, count ? count + " ativo(s)" : "0 ativos");
+}
+
+function renderSourceFilterFields(listState) {
+  if (!els.sourceCatalog.filters) {
+    return;
+  }
+  const items = (sourcesState.reference && sourcesState.reference.items) || [];
+  const definitions = buildSourceFilterDefinitions(items);
+  clearNode(els.sourceCatalog.filters);
+
+  if (!items.length) {
+    els.sourceCatalog.filters.appendChild(
+      createElement("p", {
+        className: "empty-state",
+        text: "Opções de filtro indisponíveis enquanto o catálogo não for carregado."
+      })
+    );
+    return;
+  }
+
+  definitions.forEach((definition) => {
+    const field = createElement("label", {
+      className: "field",
+      attrs: { for: "source-filter-" + definition.key }
+    });
+    field.appendChild(createElement("span", { className: "field-label", text: definition.label }));
+    const select = createElement("select", {
+      attrs: { id: "source-filter-" + definition.key, name: definition.key }
+    });
+    select.appendChild(createElement("option", { text: "Todos", attrs: { value: "" } }));
+    const options = definition.values.slice();
+    const current = listState.filters[definition.key];
+    if (current && options.indexOf(current) === -1) {
+      options.push(current);
+    }
+    options.forEach((value) => {
+      select.appendChild(
+        createElement("option", {
+          text: definition.labeler(value),
+          attrs: { value: String(value) }
+        })
+      );
+    });
+    select.value = current || "";
+    select.addEventListener("change", () => {
+      const next = currentSourceFormState();
+      next.offset = 0;
+      navigateSourceListState(next);
+    });
+    field.appendChild(select);
+    els.sourceCatalog.filters.appendChild(field);
+  });
+}
+
+function currentSourceFormState() {
+  const base = sourcesState.listState || readSourceListState(state.route.params);
+  const next = {
+    q: els.sourceCatalog.search ? els.sourceCatalog.search.value.trim() : base.q,
+    filters: Object.assign({}, base.filters),
+    sort: els.sourceCatalog.sort
+      ? normalizeSourceSortField(els.sourceCatalog.sort.value)
+      : base.sort,
+    order:
+      els.sourceCatalog.order && els.sourceCatalog.order.value === "desc" ? "desc" : "asc",
+    limit: els.sourceCatalog.pageSize
+      ? normalizePageSize(els.sourceCatalog.pageSize.value)
+      : base.limit,
+    offset: base.offset
+  };
+  SOURCE_FILTER_KEYS.forEach((key) => {
+    if (key === "q") {
+      return;
+    }
+    const field = document.getElementById("source-filter-" + key);
+    if (!field) {
+      return;
+    }
+    if (field.value) {
+      next.filters[key] = field.value;
+    } else {
+      delete next.filters[key];
+    }
+  });
+  return next;
+}
+
+function navigateSourceListState(listState) {
+  history.pushState({}, "", buildSourceListUrl(listState));
+  renderRoute({ scroll: false });
+}
+
+function applySourceFilters(resetOffset) {
+  const next = currentSourceFormState();
+  if (resetOffset !== false) {
+    next.offset = 0;
+  }
+  navigateSourceListState(next);
+}
+
+function setSourcesLoading(isLoading) {
+  sourcesState.loading = Boolean(isLoading);
+  if (els.views.sources) {
+    els.views.sources.setAttribute("aria-busy", isLoading ? "true" : "false");
+  }
+  if (els.sourceCatalog.apply) {
+    els.sourceCatalog.apply.disabled = Boolean(isLoading);
+  }
+  if (els.sourceCatalog.searchButton) {
+    els.sourceCatalog.searchButton.disabled = Boolean(isLoading);
+  }
+  if (isLoading) {
+    setStatusMessage(els.sourceCatalog.status, {
+      tone: "info",
+      title: "Carregando fontes",
+      message: "Consultando o catálogo no snapshot em memória."
+    });
+  }
+}
+
+function syncSourceControls(listState) {
+  if (els.sourceCatalog.search) {
+    els.sourceCatalog.search.value = listState.q;
+  }
+  if (els.sourceCatalog.sort) {
+    els.sourceCatalog.sort.value = normalizeSourceSortField(listState.sort);
+  }
+  if (els.sourceCatalog.order) {
+    els.sourceCatalog.order.value = listState.order;
+  }
+  if (els.sourceCatalog.pageSize) {
+    els.sourceCatalog.pageSize.value = String(listState.limit);
+  }
+  renderSourceFilterFields(listState);
+  updateSourceFilterCount(listState);
+}
+
+function renderSourceIndicators() {
+  if (!els.sourceCatalog.indicators) {
+    return;
+  }
+  clearNode(els.sourceCatalog.indicators);
+  const summary = sourcesState.summary && sourcesState.summary.sources;
+  const metrics = [
+    { label: "Fontes no catálogo", key: "catalog_total", note: "Registros no catálogo" },
+    { label: "Usadas no piloto", key: "used_by_pilot", note: "Ao menos um exemplo" },
+    { label: "Não utilizadas", key: "unused", note: "Sem uso no piloto" },
+    { label: "Elegíveis para 1A", key: "eligible_for_1a", note: "Elegibilidade da fonte" },
+    { label: "Não elegíveis para 1A", key: "ineligible_for_1a", note: "Elegibilidade da fonte" }
+  ];
+  metrics.forEach((metric) => {
+    const card = createElement("div", { className: "metric" });
+    card.appendChild(createElement("span", { className: "metric-label", text: metric.label }));
+    card.appendChild(
+      createElement("strong", {
+        className: "metric-value",
+        text: summary ? formatNumber(Number(summary[metric.key]) || 0) : "—"
+      })
+    );
+    card.appendChild(createElement("span", { className: "metric-note", text: metric.note }));
+    els.sourceCatalog.indicators.appendChild(card);
+  });
+
+  let note =
+    "Contagens retornadas por /api/summary. A elegibilidade da fonte não significa elegibilidade automática dos exemplos que a utilizam.";
+  if (sourcesState.summaryError) {
+    note =
+      "Não foi possível carregar os indicadores do catálogo: " +
+      (sourcesState.summaryError.message || "falha na consulta") +
+      ". A lista abaixo continua disponível.";
+  } else if (
+    sourcesState.reference &&
+    sourcesState.reference.total > (sourcesState.reference.items || []).length
+  ) {
+    note +=
+      " As opções de filtro usam a amostra de " +
+      formatNumber((sourcesState.reference.items || []).length) +
+      " fontes retornada pela API.";
+  }
+  setText(els.sourceCatalog.indicatorsNote, note);
+}
+
+function sourceEligibilityBadge(item, compact) {
+  let badge;
+  if (item && item.eligible_for_1a === true) {
+    badge = smallBadge(compact ? "Elegível" : "Elegível para 1A", "success");
+    badge.title = "Elegível para 1A";
+  } else if (item && item.eligible_for_1a === false) {
+    badge = smallBadge(compact ? "Não elegível" : "Não elegível para 1A", "unverified");
+    badge.title = "Não elegível para 1A";
+  } else {
+    badge = smallBadge("Não informado", "unverified");
+  }
+  return badge;
+}
+
+function sourceUsageBadge(item, compact) {
+  let badge;
+  if (item && item.used_by_pilot === true) {
+    badge = smallBadge(compact ? "Utilizada" : "Utilizada no piloto", "info");
+    badge.title = "Utilizada no piloto";
+  } else {
+    badge = smallBadge("Não utilizada", "neutral");
+  }
+  return badge;
+}
+
+function sourceRightsBadge(source) {
+  const label = source.rights_status ? rightsStatusLabel(source.rights_status) : "—";
+  return smallBadge(label, rightsTone(source.rights_status));
+}
+
+function renderSourcesTable(listState) {
+  const tbody = els.sourceCatalog.tbody;
+  clearNode(tbody);
+  const items = sourcesState.items || [];
+
+  if (!items.length) {
+    const row = createElement("tr");
+    const cell = createElement("td", {
+      className: "table-empty",
+      attrs: { colspan: "8" }
+    });
+    const empty = createElement("div", { className: "empty-state-block" });
+    empty.appendChild(
+      createElement("p", {
+        text:
+          sourcesState.total === 0
+            ? "Nenhuma fonte corresponde à busca e aos filtros atuais."
+            : "Nenhuma fonte retornada nesta página."
+      })
+    );
+    empty.appendChild(
+      actionButton("Limpar busca e filtros", () => {
+        if (els.sourceCatalog.search) {
+          els.sourceCatalog.search.value = "";
+        }
+        navigateSourceListState({
+          q: "",
+          filters: {},
+          sort: listState.sort,
+          order: listState.order,
+          limit: listState.limit,
+          offset: 0
+        });
+      })
+    );
+    cell.appendChild(empty);
+    row.appendChild(cell);
+    tbody.appendChild(row);
+    return;
+  }
+
+  items.forEach((item) => {
+    const href = sourceDetailUrl(item.source_id, listState);
+    const row = createElement("tr", {
+      className: "source-row",
+      attrs: {
+        tabindex: "0",
+        id: "fonte-" + item.source_id,
+        "aria-label": "Abrir a ficha da fonte " + item.source_id
+      }
+    });
+    row.setAttribute("data-href", href);
+    row.addEventListener("click", (event) => {
+      if (event.target && typeof event.target.closest === "function" && event.target.closest("a")) {
+        return;
+      }
+      navigateTo(href);
+    });
+    row.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        navigateTo(href);
+      }
+    });
+
+    const idCell = createElement("td", { className: "cell-id" });
+    idCell.appendChild(
+      createElement("a", {
+        className: "row-link",
+        text: item.source_id || "—",
+        attrs: { href, "data-internal": "" }
+      })
+    );
+    row.appendChild(idCell);
+
+    const titleCell = createElement("td", { className: "source-title-cell" });
+    titleCell.appendChild(
+      createElement("a", {
+        className: "row-link source-title-link",
+        text: item.title || "Título não informado",
+        attrs: { href, "data-internal": "" }
+      })
+    );
+    row.appendChild(titleCell);
+
+    row.appendChild(createElement("td", { text: item.source_type ? sourceTypeLabel(item.source_type) : "—" }));
+    row.appendChild(
+      createElement("td", {
+        className: "cell-clip",
+        text: item.institution || item.authors || "—"
+      })
+    );
+    row.appendChild(
+      createElement("td", { className: "cell-year", text: item.year === undefined || item.year === null ? "—" : item.year })
+    );
+
+    const rightsCell = createElement("td");
+    rightsCell.appendChild(sourceRightsBadge(item));
+    row.appendChild(rightsCell);
+
+    const eligibleCell = createElement("td");
+    eligibleCell.appendChild(sourceEligibilityBadge(item, true));
+    row.appendChild(eligibleCell);
+
+    const usedCell = createElement("td");
+    usedCell.appendChild(sourceUsageBadge(item, true));
+    if (Number(item.related_examples_count) > 0) {
+      usedCell.appendChild(
+        createElement("span", {
+          className: "cell-subnote",
+          text: formatNumber(Number(item.related_examples_count)) + " exemplo(s)"
+        })
+      );
+    }
+    row.appendChild(usedCell);
+
+    tbody.appendChild(row);
+  });
+}
+
+function updateSourcesChrome(listState) {
+  const total = Number(sourcesState.total) || 0;
+  const items = sourcesState.items || [];
+  const start = items.length ? listState.offset + 1 : 0;
+  const end = listState.offset + items.length;
+  if (total) {
+    setText(
+      els.sourceCatalog.count,
+      "Mostrando " +
+        formatNumber(start) +
+        "–" +
+        formatNumber(end) +
+        " de " +
+        formatNumber(total) +
+        (total === 1 ? " fonte" : " fontes")
+    );
+  } else {
+    setText(els.sourceCatalog.count, "Nenhuma fonte encontrada");
+  }
+  const totalPages = total ? Math.ceil(total / listState.limit) : 0;
+  const currentPage = totalPages ? Math.floor(listState.offset / listState.limit) + 1 : 0;
+  setText(
+    els.sourceCatalog.pageLabel,
+    totalPages ? "Página " + formatNumber(currentPage) + " de " + formatNumber(totalPages) : ""
+  );
+  const snapshot =
+    sourcesState.snapshotId || (state.data && state.data.health && state.data.health.snapshot_id);
+  const catalogTotal =
+    sourcesState.summary && sourcesState.summary.sources
+      ? Number(sourcesState.summary.sources.catalog_total)
+      : null;
+  const stampParts = [];
+  if (snapshot) {
+    stampParts.push("Snapshot #" + snapshot);
+  }
+  if (Number.isFinite(catalogTotal) && catalogTotal >= 0) {
+    stampParts.push(
+      formatNumber(catalogTotal) + (catalogTotal === 1 ? " fonte no catálogo" : " fontes no catálogo")
+    );
+  } else {
+    stampParts.push(formatNumber(total) + (total === 1 ? " resultado" : " resultados"));
+  }
+  setText(els.sourceCatalog.stamp, stampParts.join(" · "));
+  updateSourceFilterCount(listState);
+
+  const headerMap = {
+    source_id: "source-th-id",
+    title: "source-th-title",
+    source_type: "source-th-type",
+    institution: "source-th-institution",
+    year: "source-th-year",
+    rights_status: "source-th-rights",
+    eligible_for_1a: "source-th-eligible",
+    used_by_pilot: "source-th-used"
+  };
+  Object.keys(headerMap).forEach((field) => {
+    const cell = document.getElementById(headerMap[field]);
+    if (!cell) {
+      return;
+    }
+    if (listState.sort === field) {
+      cell.setAttribute("aria-sort", listState.order === "desc" ? "descending" : "ascending");
+    } else {
+      cell.setAttribute("aria-sort", "none");
+    }
+    const button = cell.querySelector(".sort-button");
+    if (button) {
+      button.classList.toggle("sort-button--active", listState.sort === field);
+      button.title =
+        listState.sort === field
+          ? "Ordenação atual; clique para inverter"
+          : "Ordenar por " + button.textContent;
+    }
+  });
+}
+
+function renderSourcePagination(listState) {
+  const container = els.sourceCatalog.pagination;
+  clearNode(container);
+  const total = Number(sourcesState.total) || 0;
+  if (!total) {
+    return;
+  }
+  const totalPages = Math.ceil(total / listState.limit);
+  const currentPage = Math.floor(listState.offset / listState.limit) + 1;
+  if (totalPages <= 1) {
+    container.appendChild(createElement("span", { className: "pagination-info", text: "Página única" }));
+    return;
+  }
+
+  const previous = createElement("button", {
+    className: "button button--small button--quiet",
+    text: "← Anterior",
+    attrs: { type: "button" }
+  });
+  previous.disabled = currentPage <= 1;
+  previous.addEventListener("click", () => {
+    navigateSourceListState(
+      Object.assign({}, listState, { offset: Math.max(0, listState.offset - listState.limit) })
+    );
+  });
+  container.appendChild(previous);
+
+  const pages = [];
+  if (totalPages <= 7) {
+    for (let page = 1; page <= totalPages; page += 1) {
+      pages.push(page);
+    }
+  } else {
+    pages.push(1);
+    if (currentPage > 4) {
+      pages.push("…");
+    }
+    const from = Math.max(2, currentPage - 1);
+    const to = Math.min(totalPages - 1, currentPage + 1);
+    for (let page = from; page <= to; page += 1) {
+      pages.push(page);
+    }
+    if (currentPage < totalPages - 3) {
+      pages.push("…");
+    }
+    pages.push(totalPages);
+  }
+
+  pages.forEach((page) => {
+    if (page === "…") {
+      container.appendChild(createElement("span", { className: "pagination-ellipsis", text: "…" }));
+      return;
+    }
+    const button = createElement("button", {
+      className:
+        "button button--small " +
+        (page === currentPage ? "button--primary pagination-current" : "button--quiet"),
+      text: String(page),
+      attrs: { type: "button", "aria-label": "Página " + page }
+    });
+    if (page === currentPage) {
+      button.setAttribute("aria-current", "page");
+    }
+    button.addEventListener("click", () => {
+      navigateSourceListState(
+        Object.assign({}, listState, { offset: (page - 1) * listState.limit })
+      );
+    });
+    container.appendChild(button);
+  });
+
+  const next = createElement("button", {
+    className: "button button--small button--quiet",
+    text: "Próxima →",
+    attrs: { type: "button" }
+  });
+  next.disabled = currentPage >= totalPages;
+  next.addEventListener("click", () => {
+    navigateSourceListState(
+      Object.assign({}, listState, { offset: listState.offset + listState.limit })
+    );
+  });
+  container.appendChild(next);
+}
+
+function focusSourceListHash() {
+  let hash = "";
+  try {
+    hash = window.location.hash ? decodeURIComponent(window.location.hash.slice(1)) : "";
+  } catch (error) {
+    hash = "";
+  }
+  if (!hash) {
+    return;
+  }
+  const row = document.getElementById(hash);
+  if (!row) {
+    return;
+  }
+  row.classList.add("source-row--highlight");
+  try {
+    row.focus({ preventScroll: true });
+    row.scrollIntoView({ block: "center" });
+  } catch (error) {
+    // Navegadores sem opções de foco mantêm o comportamento padrão.
+  }
+}
+
+function renderSourceListError(error) {
+  sourcesState.items = [];
+  sourcesState.total = 0;
+  if (els.sourceCatalog.tbody) {
+    clearNode(els.sourceCatalog.tbody);
+  }
+  if (els.sourceCatalog.pagination) {
+    clearNode(els.sourceCatalog.pagination);
+  }
+  setText(els.sourceCatalog.count, "Consulta não concluída");
+  setText(els.sourceCatalog.pageLabel, "");
+  setText(
+    els.sourceCatalog.stamp,
+    error && error.status === 400 ? "Filtros recusados pela API" : "Falha ao consultar fontes"
+  );
+  const isQueryError = error && error.status === 400;
+  setStatusMessage(els.sourceCatalog.status, {
+    tone: "danger",
+    title: isQueryError ? "A API recusou a consulta" : "Não foi possível consultar as fontes",
+    message: error && error.message ? error.message : "Falha inesperada na consulta.",
+    action: {
+      label: "Tentar novamente",
+      onClick: () => loadSourcesView()
+    }
+  });
+}
+
+async function loadSourcesView() {
+  const listState = readSourceListState(state.route.params);
+  sourcesState.listState = listState;
+  syncSourceControls(listState);
+  const requestId = sourcesState.requestId + 1;
+  sourcesState.requestId = requestId;
+  setSourcesLoading(true);
+
+  const results = await Promise.allSettled([
+    ensureSourceReference(false),
+    fetchSourceList(listState),
+    fetchJson("/api/summary")
+  ]);
+  if (requestId !== sourcesState.requestId) {
+    return;
+  }
+  setSourcesLoading(false);
+
+  const referenceResult = results[0];
+  if (referenceResult.status === "rejected") {
+    sourcesState.referenceError = referenceResult.reason;
+  }
+  const summaryResult = results[2];
+  if (summaryResult.status === "fulfilled") {
+    sourcesState.summary = summaryResult.value.data;
+    sourcesState.summaryError = null;
+  } else {
+    sourcesState.summaryError = summaryResult.reason;
+  }
+  renderSourceFilterFields(listState);
+  renderSourceIndicators();
+
+  const listResult = results[1];
+  if (listResult.status === "rejected") {
+    sourcesState.error = listResult.reason;
+    renderSourceListError(listResult.reason);
+    return;
+  }
+
+  sourcesState.error = null;
+  sourcesState.items = listResult.value.data.items || [];
+  sourcesState.total = Number(listResult.value.data.total) || 0;
+  sourcesState.snapshotId =
+    (listResult.value.meta && listResult.value.meta.snapshot_id) || sourcesState.snapshotId;
+  clearStatusMessage(els.sourceCatalog.status);
+  renderSourcesTable(listState);
+  renderSourcePagination(listState);
+  updateSourcesChrome(listState);
+  focusSourceListHash();
+}
+
 /* ------------------------------------------------------------------ rotas */
 
 function parseRoute() {
@@ -2129,11 +3135,27 @@ function parseRoute() {
     }
     return { name: "example", exampleId: identifier, params };
   }
+  if (path === "/fontes" || path === "/fontes/") {
+    return { name: "sources", exampleId: null, params };
+  }
+  const sourceMatch = /^\/fontes\/([^/]+)\/?$/.exec(path);
+  if (sourceMatch) {
+    let identifier = sourceMatch[1];
+    try {
+      identifier = decodeURIComponent(identifier);
+    } catch (error) {
+      identifier = sourceMatch[1];
+    }
+    return { name: "source", exampleId: null, sourceId: identifier, params };
+  }
+  if (path === "/integridade" || path === "/integridade/") {
+    return { name: "integrity", exampleId: null, params };
+  }
   return { name: "overview", exampleId: null, params };
 }
 
 function setActiveNav(name) {
-  const items = [els.nav.overview, els.nav.examples];
+  const items = [els.nav.overview, els.nav.examples, els.nav.sources, els.nav.integrity];
   items.forEach((item) => {
     if (!item) {
       return;
@@ -2180,6 +3202,18 @@ function renderRoute(options) {
     setActiveNav("examples");
     document.title = "AgroEco Curator — Exemplos";
     loadExamplesView();
+  } else if (route.name === "source") {
+    setActiveNav("sources");
+    document.title = "AgroEco Curator — Fonte " + route.sourceId;
+    loadSourceDetail(route.sourceId, route.params);
+  } else if (route.name === "sources") {
+    setActiveNav("sources");
+    document.title = "AgroEco Curator — Fontes";
+    loadSourcesView();
+  } else if (route.name === "integrity") {
+    setActiveNav("integrity");
+    document.title = "AgroEco Curator — Integridade";
+    loadIntegrityView();
   } else {
     setActiveNav("overview");
     document.title = "AgroEco Curator — Visão geral";
@@ -3565,11 +4599,6 @@ function renderEligibilitySection(data) {
   return section;
 }
 
-function sourceRightsBadge(source) {
-  const label = source.rights_status ? rightsStatusLabel(source.rights_status) : "—";
-  return smallBadge(label, source.rights_status === "cleared" || source.rights_status === "cleared_with_attribution" ? "success" : "unverified");
-}
-
 function renderRightsSection(data) {
   const rights = data.rights || {};
   const sources = data.sources || [];
@@ -3633,17 +4662,39 @@ function renderRightsSection(data) {
     sources.forEach((source) => {
       const sourceCard = createElement("article", { className: "source-card" });
       const head = createElement("div", { className: "source-card-head" });
-      head.appendChild(
-        createElement("strong", { className: "source-card-id", text: source.source_id || "—" })
-      );
+      const sourceHref =
+        source.catalog_present === false
+          ? null
+          : "/fontes/" + encodeURIComponent(source.source_id || "");
+      if (sourceHref) {
+        head.appendChild(
+          createElement("a", {
+            className: "source-card-id row-link",
+            text: source.source_id || "—",
+            attrs: { href: sourceHref, "data-internal": "" }
+          })
+        );
+      } else {
+        head.appendChild(
+          createElement("strong", { className: "source-card-id", text: source.source_id || "—" })
+        );
+      }
       head.appendChild(sourceRightsBadge(source));
       sourceCard.appendChild(head);
-      sourceCard.appendChild(
-        createElement("p", {
-          className: "source-card-title",
-          text: source.title || (source.catalog_present === false ? "Fora do catálogo" : "Título não informado.")
-        })
-      );
+      const titleNode = createElement("p", { className: "source-card-title" });
+      if (sourceHref) {
+        titleNode.appendChild(
+          createElement("a", {
+            className: "row-link",
+            text: source.title || "Título não informado.",
+            attrs: { href: sourceHref, "data-internal": "" }
+          })
+        );
+      } else {
+        titleNode.textContent =
+          source.title || (source.catalog_present === false ? "Fora do catálogo" : "Título não informado.");
+      }
+      sourceCard.appendChild(titleNode);
       const facts = createElement("dl", { className: "definition-list source-card-facts" });
       const rightsRow = createElement("div", { className: "definition-row" });
       rightsRow.appendChild(createElement("dt", { text: "Licença" }));
@@ -4091,13 +5142,1190 @@ async function loadExampleDetail(exampleId, params) {
   document.title = "AgroEco Curator — " + (detailState.data.example_id || exampleId);
 }
 
+/* ------------------------------------------------------- ficha da fonte */
+
+function sourceContextFromParams(params) {
+  const context = new URLSearchParams();
+  SOURCE_CONTEXT_KEYS.forEach((key) => {
+    const value = params.get(key);
+    if (value !== null && value !== "") {
+      context.set(key, value);
+    }
+  });
+  return context;
+}
+
+function updateSourceToolbar() {
+  const listState = readSourceListState(sourceDetailState.context);
+  const hash = sourceDetailState.sourceId
+    ? "#fonte-" + encodeURIComponent(sourceDetailState.sourceId)
+    : "";
+  els.sourceDetail.back.setAttribute("href", buildSourceListUrl(listState) + hash);
+}
+
+function renderSourceDetailHeader(data) {
+  const header = createElement("header", { className: "record-header source-record-header" });
+  const main = createElement("div", { className: "record-head-main" });
+  main.appendChild(createElement("p", { className: "eyebrow", text: "Fonte do catálogo" }));
+  const titleRow = createElement("div", { className: "record-title-row" });
+  titleRow.appendChild(
+    createElement("h2", {
+      className: "record-title",
+      text: data.title || data.source_id || "Fonte"
+    })
+  );
+  titleRow.appendChild(sourceEligibilityBadge(data));
+  main.appendChild(titleRow);
+  main.appendChild(
+    createElement("p", {
+      className: "record-subtitle mono",
+      text: data.source_id || "Identificador não informado"
+    })
+  );
+
+  const badges = createElement("div", { className: "record-badge-row" });
+  badges.appendChild(sourceRightsBadge(data));
+  badges.appendChild(sourceUsageBadge(data));
+  badges.appendChild(
+    smallBadge(data.source_type ? sourceTypeLabel(data.source_type) : "Tipo não informado", "unverified")
+  );
+  main.appendChild(badges);
+
+  const statusGrid = createElement("div", { className: "record-status-grid" });
+  const catalogueItem = createElement("div");
+  catalogueItem.appendChild(createElement("span", { className: "metric-label", text: "Catálogo" }));
+  catalogueItem.appendChild(smallBadge("Presente no catálogo", "info"));
+  statusGrid.appendChild(catalogueItem);
+
+  const usageItem = createElement("div");
+  usageItem.appendChild(createElement("span", { className: "metric-label", text: "Exemplos relacionados" }));
+  usageItem.appendChild(
+    smallBadge(formatNumber(Number(data.related_examples_count) || 0) + " exemplo(s)", "neutral")
+  );
+  statusGrid.appendChild(usageItem);
+
+  const eligibilityItem = createElement("div");
+  eligibilityItem.appendChild(
+    createElement("span", { className: "metric-label", text: "Elegibilidade da fonte" })
+  );
+  const integrity = data.integrity || {};
+  eligibilityItem.appendChild(
+    smallBadge(
+      sourceIntegrityLabel(integrity.eligible_for_1a_recalculated),
+      sourceIntegrityTone(integrity.eligible_for_1a_recalculated)
+    )
+  );
+  statusGrid.appendChild(eligibilityItem);
+  main.appendChild(statusGrid);
+
+  header.appendChild(main);
+  return header;
+}
+
+function sourcePublicReferenceLinks(data) {
+  const seen = Object.create(null);
+  const urls = [];
+  (data.related_examples || []).forEach((example) => {
+    const reference = example.reference || {};
+    const url = reference.url;
+    if (isPublicHttpUrl(url) && !seen[url]) {
+      seen[url] = true;
+      urls.push(url);
+    }
+  });
+  return urls;
+}
+
+function renderSourceMetadataSection(data) {
+  const section = createRecordSection(
+    "Identificação",
+    "Metadados da fonte",
+    "Somente campos presentes no catálogo são exibidos. Referências internas não são apresentadas."
+  );
+  const card = createElement("div", { className: "record-card" });
+  const list = createElement("dl", { className: "definition-list" });
+  appendDefinition(list, "Identificador", data.source_id, { mono: true });
+  appendDefinition(list, "Título", data.title);
+  appendDefinition(list, "Tipo", data.source_type ? sourceTypeLabel(data.source_type) : null);
+  appendDefinition(list, "Autoria", data.authors);
+  appendDefinition(list, "Instituição", data.institution);
+  appendDefinition(list, "Ano", data.year);
+  appendDefinition(list, "Idioma", data.language);
+
+  if (Array.isArray(data.topics) && data.topics.length) {
+    const row = createElement("div", { className: "definition-row" });
+    row.appendChild(createElement("dt", { text: "Tópicos" }));
+    const detail = createElement("dd");
+    const listNode = createElement("ul", { className: "inline-list" });
+    data.topics.forEach((topic) => listNode.appendChild(createElement("li", { text: topic })));
+    detail.appendChild(listNode);
+    row.appendChild(detail);
+    list.appendChild(row);
+  }
+
+  const urls = sourcePublicReferenceLinks(data);
+  if (urls.length) {
+    const row = createElement("div", { className: "definition-row" });
+    row.appendChild(createElement("dt", { text: "URL pública nas referências" }));
+    const detail = createElement("dd");
+    urls.forEach((url, index) => {
+      if (index) {
+        detail.appendChild(createElement("br"));
+      }
+      const link = publicUrlLink(url, url);
+      if (link) {
+        detail.appendChild(link);
+      }
+    });
+    row.appendChild(detail);
+    list.appendChild(row);
+  } else {
+    appendDefinition(
+      list,
+      "URL pública nas referências",
+      "Nenhuma referência de exemplo traz uma URL pública http/https."
+    );
+  }
+
+  if (!list.children.length) {
+    card.appendChild(
+      createElement("p", { className: "empty-state", text: "Nenhum metadado disponível para esta fonte." })
+    );
+  } else {
+    card.appendChild(list);
+  }
+  section.appendChild(card);
+  return section;
+}
+
+function renderSourceRightsSection(data) {
+  const section = createRecordSection(
+    "Direitos",
+    "Direitos declarados",
+    "Informação declarada no catálogo; não é parecer jurídico nem aprovação de uso."
+  );
+  const card = createElement("div", { className: "record-card" });
+
+  const summary = createElement("div", { className: "rights-summary" });
+  const summaryList = createElement("dl", { className: "definition-list" });
+  const rightsRow = createElement("div", { className: "definition-row" });
+  rightsRow.appendChild(createElement("dt", { text: "Situação de direitos" }));
+  const rightsDetail = createElement("dd");
+  rightsDetail.appendChild(sourceRightsBadge(data));
+  rightsRow.appendChild(rightsDetail);
+  summaryList.appendChild(rightsRow);
+  appendDefinition(
+    summaryList,
+    "Licença declarada",
+    data.license_declared
+      ? licenseDeclaredLabel(data.license_declared)
+      : "Não declarada no catálogo."
+  );
+  summary.appendChild(summaryList);
+  card.appendChild(summary);
+
+  const basisList = createElement("dl", { className: "definition-list" });
+  appendDefinition(basisList, "Base de direitos", data.rights_basis);
+  appendDefinition(basisList, "Restrições declaradas", data.restrictions);
+  if (basisList.children.length) {
+    card.appendChild(basisList);
+  }
+
+  card.appendChild(
+    createElement("p", {
+      className: "record-note",
+      text: "Direitos pendentes ou bloqueados não são apresentados como aprovação. A situação declarada descreve o catálogo, não um parecer jurídico."
+    })
+  );
+  section.appendChild(card);
+  return section;
+}
+
+function renderSourceUsageSection(data) {
+  const section = createRecordSection(
+    "Uso no piloto",
+    "Elegibilidade e uso",
+    "A fonte, seu uso e a elegibilidade do exemplo são conceitos diferentes."
+  );
+  const card = createElement("div", { className: "record-card" });
+  const integrity = data.integrity || {};
+  const list = createElement("dl", { className: "definition-list" });
+
+  const eligibilityRow = createElement("div", { className: "definition-row" });
+  eligibilityRow.appendChild(createElement("dt", { text: "Elegível para 1A" }));
+  const eligibilityDetail = createElement("dd");
+  eligibilityDetail.appendChild(sourceEligibilityBadge(data));
+  eligibilityRow.appendChild(eligibilityDetail);
+  list.appendChild(eligibilityRow);
+
+  const usageRow = createElement("div", { className: "definition-row" });
+  usageRow.appendChild(createElement("dt", { text: "Uso no piloto" }));
+  const usageDetail = createElement("dd");
+  usageDetail.appendChild(sourceUsageBadge(data));
+  usageRow.appendChild(usageDetail);
+  list.appendChild(usageRow);
+
+  appendDefinition(
+    list,
+    "Exemplos relacionados",
+    formatNumber(Number(data.related_examples_count) || 0)
+  );
+  appendDefinition(
+    list,
+    "Recálculo da elegibilidade",
+    sourceIntegrityLabel(integrity.eligible_for_1a_recalculated)
+  );
+  appendDefinition(list, "Observações do catálogo", data.notes);
+  card.appendChild(list);
+
+  card.appendChild(
+    createElement("p", {
+      className: "record-note",
+      text: "Uma fonte pode estar no catálogo sem ser usada, pode ser usada sem ser elegível e pode ser elegível sem que o exemplo que a utiliza seja elegível."
+    })
+  );
+  section.appendChild(card);
+  return section;
+}
+
+function renderSourceRelatedExamples(data) {
+  const section = createRecordSection(
+    "Relação",
+    "Exemplos relacionados",
+    "Cada exemplo abre sua própria ficha no Curator."
+  );
+  const card = createElement("div", { className: "record-card" });
+  const related = data.related_examples || [];
+
+  if (!related.length) {
+    card.appendChild(
+      createElement("p", {
+        className: "empty-state",
+        text: "Esta fonte não é usada por nenhum exemplo do piloto."
+      })
+    );
+    section.appendChild(card);
+    return section;
+  }
+
+  const list = createElement("div", { className: "related-example-list" });
+  related.forEach((example) => {
+    const href = "/exemplos/" + encodeURIComponent(example.example_id);
+    const item = createElement("a", {
+      className: "related-example",
+      attrs: { href, "data-internal": "" }
+    });
+    const head = createElement("span", { className: "related-example-head" });
+    head.appendChild(
+      createElement("strong", { className: "row-link", text: example.example_id || "—" })
+    );
+    head.appendChild(contentBadge(example.content_status));
+    if (Array.isArray(example.source_pages) && example.source_pages.length) {
+      head.appendChild(
+        smallBadge(
+          "Páginas: " + example.source_pages.join(", "),
+          "neutral"
+        )
+      );
+    }
+    item.appendChild(head);
+    item.appendChild(
+      createElement("span", {
+        className: "related-example-question",
+        text: example.question_preview || "Prévia da pergunta indisponível."
+      })
+    );
+    const reference = example.reference || {};
+    if (reference.license_status) {
+      item.appendChild(
+        createElement("span", {
+          className: "related-example-reference",
+          text: "Licença na referência: " + licenseStatusLabel(reference.license_status)
+        })
+      );
+    }
+    list.appendChild(item);
+  });
+  card.appendChild(list);
+
+  card.appendChild(
+    createElement("p", {
+      className: "record-note",
+      text: "A elegibilidade da fonte não substitui a elegibilidade, a revisão humana ou a decisão editorial do exemplo relacionado."
+    })
+  );
+  section.appendChild(card);
+  return section;
+}
+
+function renderSourceDetail(data) {
+  clearStatusMessage(els.sourceDetail.status);
+  const content = els.sourceDetail.content;
+  clearNode(content);
+  content.setAttribute("aria-busy", "false");
+  content.appendChild(renderSourceDetailHeader(data));
+
+  const layout = createElement("div", { className: "record-layout" });
+  const main = createElement("div", { className: "record-main" });
+  const side = createElement("div", { className: "record-side" });
+  main.appendChild(renderSourceMetadataSection(data));
+  main.appendChild(renderSourceRightsSection(data));
+  main.appendChild(renderSourceRelatedExamples(data));
+  side.appendChild(renderSourceUsageSection(data));
+  layout.appendChild(main);
+  layout.appendChild(side);
+  content.appendChild(layout);
+}
+
+function renderSourceDetailError(error) {
+  const content = els.sourceDetail.content;
+  clearNode(content);
+  content.setAttribute("aria-busy", "false");
+  const notFound = error && error.status === 404;
+  setStatusMessage(els.sourceDetail.status, {
+    tone: "danger",
+    title: notFound ? "Fonte não encontrada" : "Não foi possível carregar a fonte",
+    message:
+      (error && error.message ? error.message : "Falha inesperada.") +
+      " Use o link de voltar para retornar ao catálogo.",
+    action: {
+      label: "Tentar novamente",
+      onClick: () => loadSourceDetail(sourceDetailState.sourceId, state.route.params)
+    }
+  });
+  if (notFound) {
+    document.title = "AgroEco Curator — Fonte não encontrada";
+  }
+}
+
+async function loadSourceDetail(sourceId, params) {
+  sourceDetailState.sourceId = sourceId;
+  sourceDetailState.context = sourceContextFromParams(params);
+  sourceDetailState.data = null;
+  sourceDetailState.error = null;
+  const requestId = sourceDetailState.requestId + 1;
+  sourceDetailState.requestId = requestId;
+  sourceDetailState.loading = true;
+
+  updateSourceToolbar();
+  els.sourceDetail.content.setAttribute("aria-busy", "true");
+  clearNode(els.sourceDetail.content);
+  setStatusMessage(els.sourceDetail.status, {
+    tone: "info",
+    title: "Carregando fonte",
+    message: "Consultando a fonte e os exemplos relacionados."
+  });
+
+  try {
+    const payload = await fetchJson("/api/sources/" + encodeURIComponent(sourceId));
+    if (requestId !== sourceDetailState.requestId) {
+      return;
+    }
+    sourceDetailState.loading = false;
+    sourceDetailState.data = payload.data;
+    renderSourceDetail(payload.data);
+    document.title = "AgroEco Curator — " + (payload.data.source_id || sourceId);
+  } catch (error) {
+    if (requestId !== sourceDetailState.requestId) {
+      return;
+    }
+    sourceDetailState.loading = false;
+    sourceDetailState.error = error;
+    renderSourceDetailError(error);
+  }
+}
+
 function refreshActiveRouteView() {
   if (state.route.name === "examples") {
     resetExampleReference();
     loadExamplesView();
   } else if (state.route.name === "example") {
     loadExampleDetail(state.route.exampleId, state.route.params);
+  } else if (state.route.name === "sources") {
+    resetSourceReference();
+    loadSourcesView();
+  } else if (state.route.name === "source") {
+    loadSourceDetail(state.route.sourceId, state.route.params);
+  } else if (state.route.name === "integrity") {
+    loadIntegrityView();
   }
+}
+
+/* ------------------------------------------------------------- integridade */
+
+const INTEGRITY_CHECK_META = {
+  content: {
+    name: "Hashes de conteúdo",
+    explanation:
+      "Compara o hash SHA-256 do texto de cada exemplo com o valor registrado na auditoria."
+  },
+  blocks: {
+    name: "Hashes dimensionais",
+    explanation:
+      "Confere os hashes dos seis blocos dimensionais de cada exemplo contra o conteúdo avaliado."
+  },
+  effective: {
+    name: "Estado efetivo",
+    explanation:
+      "Compara o estado efetivo armazenado com o recálculo do motor oficial de regras."
+  },
+  eligibility: {
+    name: "Elegibilidade dos exemplos",
+    explanation:
+      "Compara a elegibilidade armazenada com o recálculo oficial dos perfis de treinamento e publicação."
+  },
+  rights: {
+    name: "Direitos agregados",
+    explanation:
+      "Compara os direitos agregados de cada exemplo com o recálculo oficial das fontes."
+  },
+  catalog: {
+    name: "Catálogo de fontes",
+    explanation:
+      "Recalcula a elegibilidade das fontes do catálogo e compara com o valor armazenado."
+  },
+  manifest: {
+    name: "Manifesto",
+    explanation:
+      "Confere os arquivos listados no manifesto do snapshot; não cobre necessariamente todos os arquivos da Base."
+  }
+};
+
+function integrityIssueReason(warnings, options) {
+  const settings = options || {};
+  const match = (warnings || []).find((issue) => {
+    if (settings.exampleId && issue.example_id !== settings.exampleId) {
+      return false;
+    }
+    if (settings.dimension && issue.dimension !== settings.dimension) {
+      return false;
+    }
+    if (settings.codePrefix && String(issue.code || "").indexOf(settings.codePrefix) !== 0) {
+      return false;
+    }
+    return true;
+  });
+  return match ? match.message || match.code || null : null;
+}
+
+function integrityCheckExplanation(key) {
+  return (INTEGRITY_CHECK_META[key] && INTEGRITY_CHECK_META[key].explanation) || "Verificação executada pelo carregador.";
+}
+
+function buildIntegrityRows(data) {
+  const checks = data.checks || {};
+  const prompts = data.prompts || {};
+  const summary = integrityState.summary || {};
+  const counts = summary.counts || {};
+  const rows = [];
+
+  const examples = Number(counts.examples);
+  const audits = Number(counts.audits);
+  let idStatus = "unverified";
+  if (Number.isFinite(examples) && Number.isFinite(audits) && examples > 0) {
+    idStatus = examples === audits ? "verified" : "divergence";
+  }
+  rows.push({
+    key: "ids",
+    name: "Correspondência de IDs",
+    status: idStatus,
+    verified: Number.isFinite(examples) && Number.isFinite(audits) ? Math.min(examples, audits) : null,
+    total: Number.isFinite(examples) && Number.isFinite(audits) ? Math.max(examples, audits) : null,
+    divergent: Number.isFinite(examples) && Number.isFinite(audits) && examples !== audits ? Math.abs(examples - audits) : 0,
+    skipped: 0,
+    explanation:
+      "Compara a quantidade de exemplos carregados com a quantidade de auditorias disponíveis."
+  });
+
+  Object.keys(INTEGRITY_CHECK_META).forEach((key) => {
+    const check = checks[key];
+    rows.push({
+      key,
+      name: INTEGRITY_CHECK_META[key].name,
+      status: checkStatus(check),
+      verified: check ? Number(check.ok) || 0 : null,
+      total: check ? Number(check.total) || 0 : null,
+      divergent: check ? Number(check.divergent) || 0 : 0,
+      skipped: check ? Number(check.skipped) || 0 : 0,
+      explanation: check ? INTEGRITY_CHECK_META[key].explanation : "Verificação indisponível na API.",
+      available: Boolean(check)
+    });
+  });
+
+  const promptEntries = Object.keys(prompts).map((key) => prompts[key]);
+  const loadedPrompts = promptEntries.filter((entry) => entry && entry.loaded).length;
+  rows.push({
+    key: "prompts",
+    name: "Prompts canônicos",
+    status: promptEntries.length
+      ? loadedPrompts === promptEntries.length
+        ? "verified"
+        : "divergence"
+      : "unverified",
+    verified: loadedPrompts,
+    total: promptEntries.length,
+    divergent: promptEntries.length - loadedPrompts,
+    skipped: 0,
+    explanation:
+      "Indica se os prompts canônicos registrados foram carregados a partir dos arquivos esperados."
+  });
+
+  const unverifiedFiles = (data.manifest_unverified || []).length;
+  const manifestRow = rows.find((row) => row.key === "manifest");
+  if (manifestRow) {
+    manifestRow.outsideManifest = unverifiedFiles;
+  }
+  if (manifestRow && unverifiedFiles > 0) {
+    manifestRow.status = "warning";
+    manifestRow.explanation +=
+      " " +
+      formatNumber(unverifiedFiles) +
+      " arquivo(s) existem na Base, mas estão fora da cobertura do manifesto e não foram verificados.";
+  }
+
+  return rows;
+}
+
+function integrityOverallFromRows(rows, data) {
+  const statuses = rows.map((row) => row.status);
+  if (data && data.degraded) {
+    statuses.push("warning");
+  }
+  if (statuses.indexOf("divergence") !== -1) {
+    return "divergence";
+  }
+  if (statuses.indexOf("warning") !== -1 || statuses.indexOf("unverified") !== -1) {
+    return "warning";
+  }
+  return "verified";
+}
+
+function renderIntegritySnapshot(data) {
+  const meta = integrityState.meta || integrityState.envelopeMeta || {};
+  const git = data.git || meta.dataset || {};
+  const reload = meta.reload || {};
+  const rows = buildIntegrityRows(data);
+  const overall = integrityOverallFromRows(rows, data);
+
+  const section = createRecordSection(
+    "Snapshot",
+    "Identificação e estado",
+    "Os mesmos identificadores exibidos no cabeçalho global."
+  );
+  const card = createElement("div", { className: "record-card" });
+  const list = createElement("dl", { className: "definition-list" });
+
+  appendDefinition(list, "Commit da Base", git.short_commit || git.commit || "Indisponível", {
+    mono: true
+  });
+  appendDefinition(list, "Branch", git.branch);
+  appendDefinition(list, "Alterações locais", git.dirty === true ? "Sim" : git.dirty === false ? "Não" : null);
+  appendDefinition(list, "Versão das regras", meta.rules_version ? "v" + meta.rules_version : null);
+  appendDefinition(list, "Snapshot", meta.snapshot_id ? "#" + meta.snapshot_id : null, { mono: true });
+  appendDefinition(list, "Horário da carga", meta.loaded_at ? formatDateTimeLong(meta.loaded_at) : null);
+
+  const overallRow = createElement("div", { className: "definition-row" });
+  overallRow.appendChild(createElement("dt", { text: "Estado geral" }));
+  const overallDetail = createElement("dd");
+  overallDetail.appendChild(integrityBadge(overall));
+  overallRow.appendChild(overallDetail);
+  list.appendChild(overallRow);
+
+  appendDefinition(list, "Snapshot degradado", data.degraded ? "Sim" : "Não");
+  appendDefinition(list, "Estado da última recarga", reloadMetaText(reload));
+  if (reload.last_error && reload.last_error.message) {
+    appendDefinition(list, "Erro da última recarga", reload.last_error.message);
+  }
+  card.appendChild(list);
+
+  let note =
+    overall === "verified"
+      ? "Todas as verificações disponíveis foram concluídas e nenhuma divergência foi reportada."
+      : overall === "divergence"
+        ? "Há divergência reportada pelo backend. O snapshot não deve ser tratado como integralmente íntegro."
+        : "Há verificações parciais, itens não verificados ou arquivos fora da cobertura do manifesto. O snapshot não deve ser apresentado como integralmente verificado.";
+  if (data.degraded) {
+    note += " O snapshot está marcado como degradado.";
+  }
+  card.appendChild(createElement("p", { className: "record-note", text: note }));
+  section.appendChild(card);
+  return { section, overall };
+}
+
+function renderIntegrityMetrics(data, rows, overall) {
+  const section = createElement("section", { className: "section section--tight" });
+  const head = createElement("div", { className: "section-head" });
+  const heading = createElement("div");
+  heading.appendChild(createElement("h3", { text: "Resumo da integridade" }));
+  head.appendChild(heading);
+  const overallWrap = createElement("p", { className: "section-note" });
+  overallWrap.appendChild(createElement("span", { text: "Estado geral: " }));
+  overallWrap.appendChild(integrityBadge(overall));
+  head.appendChild(overallWrap);
+  section.appendChild(head);
+
+  const verifiedChecks = rows.filter((row) => row.status === "verified").length;
+  const warningChecks = rows.filter((row) => row.status === "warning").length;
+  const divergentChecks = rows.filter((row) => row.status === "divergence").length;
+  const unverifiedChecks = rows.filter((row) => row.status === "unverified").length;
+  const skippedItems = rows.reduce((total, row) => total + (Number(row.skipped) || 0), 0);
+  const unverifiedFiles = (data.manifest_unverified || []).length;
+  const warnings = (data.warnings || []).length;
+  const infos = (data.infos || []).length;
+  const quarantine = (data.quarantine || []).length;
+
+  const metrics = [
+    { label: "Verificações concluídas", value: verifiedChecks, note: "Com resultado verificado" },
+    {
+      label: "Verificações em atenção",
+      value: warningChecks,
+      note: "Resultado parcial, sem divergência"
+    },
+    { label: "Divergências", value: divergentChecks, note: "Verificações divergentes" },
+    {
+      label: "Itens não verificados",
+      value: skippedItems + unverifiedFiles + unverifiedChecks,
+      note:
+        formatNumber(skippedItems) +
+        " ignorado(s) · " +
+        formatNumber(unverifiedFiles) +
+        " fora do manifesto · " +
+        formatNumber(unverifiedChecks) +
+        " check(s) sem resultado"
+    },
+    {
+      label: "Avisos do backend",
+      value: warnings,
+      note: formatNumber(warnings) + " aviso(s) e " + formatNumber(infos) + " observação(ões)"
+    },
+    { label: "Quarentena", value: quarantine, note: "Registros em quarentena" }
+  ];
+
+  const strip = createElement("div", { className: "metric-strip metric-strip--five" });
+  metrics.forEach((metric) => {
+    const card = createElement("div", { className: "metric" });
+    card.appendChild(createElement("span", { className: "metric-label", text: metric.label }));
+    card.appendChild(
+      createElement("strong", { className: "metric-value", text: formatNumber(metric.value) })
+    );
+    card.appendChild(createElement("span", { className: "metric-note", text: metric.note }));
+    strip.appendChild(card);
+  });
+  section.appendChild(strip);
+  section.appendChild(
+    createElement("p", {
+      className: "section-footnote",
+      text: "Verificado, Atenção, Divergência e Não verificado são estados distintos. Uma verificação parcial não é apresentada como concluída."
+    })
+  );
+  return section;
+}
+
+function renderIntegrityChecks(data, rows) {
+  const section = createRecordSection(
+    "Verificações",
+    "Checks do snapshot",
+    "Resultados calculados pelo backend; a interface não refaz as verificações."
+  );
+  const wrap = createElement("div", { className: "table-wrap" });
+  const table = createElement("table", { className: "data-table integrity-checks-table" });
+  table.appendChild(
+    createElement("caption", { className: "visually-hidden", text: "Verificações de integridade" })
+  );
+  const thead = createElement("thead");
+  const headRow = createElement("tr");
+  ["Verificação", "Situação", "Verificados", "Divergentes / não verificados", "Explicação"].forEach(
+    (label) => headRow.appendChild(createElement("th", { text: label, attrs: { scope: "col" } }))
+  );
+  thead.appendChild(headRow);
+  table.appendChild(thead);
+
+  const tbody = createElement("tbody");
+  rows.forEach((row) => {
+    const tr = createElement("tr");
+    tr.appendChild(createElement("th", { text: row.name, attrs: { scope: "row" } }));
+
+    const statusCell = createElement("td");
+    statusCell.appendChild(integrityBadge(row.status));
+    tr.appendChild(statusCell);
+
+    const verifiedCell = createElement("td", { className: "mono" });
+    verifiedCell.textContent =
+      row.verified === null || row.total === null
+        ? "—"
+        : formatNumber(row.verified) + "/" + formatNumber(row.total);
+    tr.appendChild(verifiedCell);
+
+    const problemCell = createElement("td");
+    if (row.divergent) {
+      problemCell.appendChild(smallBadge(formatNumber(row.divergent) + " divergente(s)", "danger"));
+    }
+    if (row.skipped) {
+      problemCell.appendChild(smallBadge(formatNumber(row.skipped) + " não verificado(s)", "warning"));
+    }
+    if (row.outsideManifest) {
+      problemCell.appendChild(
+        smallBadge(formatNumber(row.outsideManifest) + " fora do manifesto", "warning")
+      );
+    }
+    if (!row.divergent && !row.skipped && !row.outsideManifest) {
+      problemCell.appendChild(createElement("span", { className: "empty-state", text: "Nenhum" }));
+    }
+    tr.appendChild(problemCell);
+
+    tr.appendChild(createElement("td", { className: "detail-cell", text: row.explanation }));
+    tbody.appendChild(tr);
+  });
+  table.appendChild(tbody);
+  wrap.appendChild(table);
+  section.appendChild(wrap);
+  return section;
+}
+
+function appendDivergenceTable(container, items, options) {
+  const settings = options || {};
+  const wrap = createElement("div", { className: "table-wrap table-wrap--nested" });
+  const table = createElement("table", { className: "data-table divergence-table" });
+  table.appendChild(
+    createElement("caption", { className: "visually-hidden", text: settings.title || "Divergências" })
+  );
+  const thead = createElement("thead");
+  const headRow = createElement("tr");
+  ["ID", "Dimensão", "Tipo", "Situação", "Motivo informado"].forEach((label) =>
+    headRow.appendChild(createElement("th", { text: label, attrs: { scope: "col" } }))
+  );
+  thead.appendChild(headRow);
+  table.appendChild(thead);
+  const tbody = createElement("tbody");
+
+  items.forEach((item) => {
+    const row = createElement("tr");
+    const idCell = createElement("td");
+    const href =
+      settings.target === "source"
+        ? "/fontes/" + encodeURIComponent(item.id)
+        : "/exemplos/" + encodeURIComponent(item.id);
+    idCell.appendChild(
+      createElement("a", {
+        className: "row-link",
+        text: item.id,
+        attrs: { href, "data-internal": "" }
+      })
+    );
+    row.appendChild(idCell);
+    row.appendChild(createElement("td", { text: item.dimension || "—" }));
+    row.appendChild(createElement("td", { text: item.type }));
+    const statusCell = createElement("td");
+    statusCell.appendChild(smallBadge(item.status, item.status === "Divergência" ? "danger" : "warning"));
+    row.appendChild(statusCell);
+    row.appendChild(createElement("td", { className: "detail-cell", text: item.reason || "Reportado pelo backend em /api/integrity." }));
+    tbody.appendChild(row);
+  });
+  table.appendChild(tbody);
+  wrap.appendChild(table);
+  container.appendChild(wrap);
+}
+
+function renderIntegrityDivergences(data) {
+  const section = createRecordSection(
+    "Divergências",
+    "Divergências por registro e dimensão",
+    "Detalhes reportados pelo backend. Registros em quarentena permanecem separados."
+  );
+  const warnings = data.warnings || [];
+  const groups = [];
+
+  const blockItems = (data.divergent_dimensions || []).map((item) => ({
+    id: item.example_id,
+    dimension: humanize(item.dimension),
+    type: "Hash de bloco",
+    status: "Divergência",
+    reason: integrityIssueReason(warnings, {
+      exampleId: item.example_id,
+      dimension: item.dimension
+    })
+  }));
+  if (blockItems.length) {
+    groups.push({ title: "Hashes dimensionais", items: blockItems, target: "example" });
+  }
+
+  const effectiveItems = (data.divergent_effective || []).map((item) => ({
+    id: item.example_id,
+    dimension: humanize(item.dimension),
+    type: "Estado efetivo",
+    status: "Divergência",
+    reason: integrityIssueReason(warnings, {
+      exampleId: item.example_id,
+      dimension: item.dimension,
+      codePrefix: "effective"
+    })
+  }));
+  if (effectiveItems.length) {
+    groups.push({ title: "Estado efetivo", items: effectiveItems, target: "example" });
+  }
+
+  const eligibilityItems = (data.divergent_eligibility || []).map((id) => ({
+    id,
+    dimension: "—",
+    type: "Elegibilidade do exemplo",
+    status: "Divergência",
+    reason: integrityIssueReason(warnings, { exampleId: id, codePrefix: "eligibility" })
+  }));
+  if (eligibilityItems.length) {
+    groups.push({ title: "Elegibilidade", items: eligibilityItems, target: "example" });
+  }
+
+  const rightsItems = (data.divergent_rights || []).map((id) => ({
+    id,
+    dimension: "—",
+    type: "Direitos agregados",
+    status: "Divergência",
+    reason: integrityIssueReason(warnings, { exampleId: id, codePrefix: "rights" })
+  }));
+  if (rightsItems.length) {
+    groups.push({ title: "Direitos agregados", items: rightsItems, target: "example" });
+  }
+
+  const catalogItems = (data.divergent_catalog || []).map((id) => ({
+    id,
+    dimension: "—",
+    type: "Elegibilidade da fonte",
+    status: "Divergência",
+    reason: integrityIssueReason(warnings, { codePrefix: "catalog" })
+  }));
+  if (catalogItems.length) {
+    groups.push({ title: "Catálogo de fontes", items: catalogItems, target: "source" });
+  }
+
+  if (!groups.length) {
+    section.appendChild(
+      createElement("p", {
+        className: "empty-state",
+        text: "Nenhuma divergência por registro ou dimensão foi reportada pela API."
+      })
+    );
+  } else {
+    groups.forEach((group) => {
+      const details = document.createElement("details");
+      details.className = "file-details check-details";
+      details.appendChild(
+        createElement("summary", {
+          text: group.title + " · " + formatNumber(group.items.length) + " registro(s)"
+        })
+      );
+      appendDivergenceTable(details, group.items, {
+        title: group.title,
+        target: group.target
+      });
+      section.appendChild(details);
+    });
+  }
+
+  const quarantine = data.quarantine || [];
+  section.appendChild(
+    createElement("h4", { className: "record-subheading", text: "Registros em quarentena" })
+  );
+  if (!quarantine.length) {
+    section.appendChild(
+      createElement("p", { className: "empty-state", text: "Nenhum registro em quarentena." })
+    );
+  } else {
+    const list = createElement("div", { className: "quarantine-list" });
+    quarantine.forEach((item) => {
+      const card = createElement("div", { className: "quarantine-item" });
+      const head = createElement("div", { className: "quarantine-head" });
+      head.appendChild(
+        createElement("a", {
+          className: "row-link",
+          text: item.example_id || "—",
+          attrs: {
+            href: "/exemplos/" + encodeURIComponent(item.example_id || ""),
+            "data-internal": ""
+          }
+        })
+      );
+      head.appendChild(smallBadge("Quarentena", "warning"));
+      card.appendChild(head);
+      appendChipList(card, item.reasons, (reason) => reason, "Motivo não informado.");
+      list.appendChild(card);
+    });
+    section.appendChild(list);
+  }
+
+  return section;
+}
+
+function renderIntegrityManifest(data) {
+  const section = createRecordSection(
+    "Manifesto",
+    "Cobertura de arquivos",
+    "O manifesto não cobre necessariamente todos os arquivos existentes na Base."
+  );
+  const check = data.checks && data.checks.manifest;
+  const unverified = data.manifest_unverified || [];
+  const grid = createElement("div", { className: "coverage-grid" });
+
+  const covered = createElement("article", { className: "coverage-card" });
+  covered.appendChild(createElement("h4", { text: "Cobertos pelo manifesto" }));
+  const coveredStatus = check
+    ? Number(check.divergent) > 0
+      ? "warning"
+      : "verified"
+    : "unverified";
+  covered.appendChild(integrityBadge(coveredStatus));
+  covered.appendChild(
+    createElement("p", {
+      className: "coverage-figure",
+      text: check
+        ? formatNumber(Number(check.ok) || 0) + "/" + formatNumber(Number(check.total) || 0)
+        : "—"
+    })
+  );
+  covered.appendChild(
+    createElement("p", {
+      className: "coverage-note",
+      text: check
+        ? "Arquivos listados no manifesto e conferidos contra o hash registrado."
+        : "Verificação de manifesto indisponível na API."
+    })
+  );
+  grid.appendChild(covered);
+
+  const outside = createElement("article", { className: "coverage-card coverage-card--attention" });
+  outside.appendChild(createElement("h4", { text: "Existem, mas estão fora do manifesto" }));
+  outside.appendChild(
+    smallBadge(unverified.length ? "Fora da cobertura · não verificado" : "Nenhum arquivo fora da cobertura", unverified.length ? "warning" : "neutral")
+  );
+  outside.appendChild(
+    createElement("p", {
+      className: "coverage-figure",
+      text: formatNumber(unverified.length)
+    })
+  );
+  outside.appendChild(
+    createElement("p", {
+      className: "coverage-note",
+      text: "Esses arquivos existem na Base, mas não estão cobertos pelo manifesto. Eles não estão corrompidos por isso e também não foram verificados."
+    })
+  );
+  if (unverified.length) {
+    const details = document.createElement("details");
+    details.className = "file-details";
+    details.appendChild(createElement("summary", { text: "Ver arquivos fora da cobertura" }));
+    const list = createElement("ul", { className: "file-list" });
+    unverified.forEach((path) => {
+      list.appendChild(createElement("li", { text: safePathLabel(path) }));
+    });
+    details.appendChild(list);
+    outside.appendChild(details);
+  }
+  grid.appendChild(outside);
+
+  const missing = createElement("article", { className: "coverage-card" });
+  missing.appendChild(createElement("h4", { text: "Ausentes ou divergentes" }));
+  const divergentFiles = check ? Number(check.divergent) || 0 : 0;
+  missing.appendChild(
+    smallBadge(
+      divergentFiles ? formatNumber(divergentFiles) + " divergente(s)" : "Nenhum reportado",
+      divergentFiles ? "danger" : "neutral"
+    )
+  );
+  missing.appendChild(
+    createElement("p", {
+      className: "coverage-figure",
+      text: formatNumber(divergentFiles)
+    })
+  );
+  missing.appendChild(
+    createElement("p", {
+      className: "coverage-note",
+      text: check
+        ? "Arquivos do manifesto ausentes ou com hash divergente, conforme a verificação do backend."
+        : "Verificação indisponível na API."
+    })
+  );
+  grid.appendChild(missing);
+
+  section.appendChild(grid);
+  section.appendChild(
+    createElement("p", {
+      className: "section-footnote",
+      text: "Arquivos fora do manifesto não são apresentados como verificados nem como corrompidos. A cobertura do manifesto é parcial por definição."
+    })
+  );
+  return section;
+}
+
+function renderIntegrityIssuesPanel(data) {
+  const section = createRecordSection(
+    "Avisos",
+    "Avisos e observações do backend",
+    "Avisos não são convertidos em erros; divergências não são escondidas."
+  );
+  const warnings = data.warnings || [];
+  const infos = data.infos || [];
+
+  if (!warnings.length && !infos.length) {
+    section.appendChild(
+      createElement("p", { className: "empty-state", text: "Nenhum aviso ou observação registrado." })
+    );
+    return section;
+  }
+
+  if (warnings.length) {
+    section.appendChild(createElement("h4", { className: "record-subheading", text: "Avisos" }));
+    const list = createElement("ul", { className: "issue-list" });
+    warnings.forEach((issue) => {
+      const item = createElement("li", { className: "issue-item issue-item--warning" });
+      item.appendChild(
+        createElement("span", { className: "issue-code", text: issue.code || "aviso" })
+      );
+      item.appendChild(
+        createElement("span", { className: "issue-message", text: issue.message || "Sem descrição." })
+      );
+      if (issue.example_id) {
+        item.appendChild(
+          createElement("a", {
+            className: "row-link",
+            text: issue.example_id,
+            attrs: {
+              href: "/exemplos/" + encodeURIComponent(issue.example_id),
+              "data-internal": ""
+            }
+          })
+        );
+      }
+      if (issue.dimension) {
+        item.appendChild(smallBadge(humanize(issue.dimension), "neutral"));
+      }
+      list.appendChild(item);
+    });
+    section.appendChild(list);
+  }
+
+  if (infos.length) {
+    section.appendChild(
+      createElement("h4", { className: "record-subheading", text: "Observações" })
+    );
+    const list = createElement("ul", { className: "issue-list" });
+    infos.forEach((issue) => {
+      const item = createElement("li", { className: "issue-item" });
+      item.appendChild(
+        createElement("span", { className: "issue-code", text: issue.code || "observação" })
+      );
+      item.appendChild(
+        createElement("span", { className: "issue-message", text: issue.message || "Sem descrição." })
+      );
+      list.appendChild(item);
+    });
+    section.appendChild(list);
+  }
+  return section;
+}
+
+function renderIntegritySecurity() {
+  const section = createRecordSection(
+    "Segurança",
+    "Limites desta tela",
+    "A integridade técnica não substitui revisão humana, editorial, jurídica ou agronômica."
+  );
+  const card = createElement("div", { className: "record-card" });
+  const list = createElement("ul", { className: "security-list" });
+  [
+    "A Base de Datasets permanece a fonte da verdade.",
+    "O AgroEco Curator é uma aplicação estritamente de leitura.",
+    "As verificações não implicam aprovação humana ou jurídica.",
+    "Integridade técnica não significa correção agronômica do conteúdo.",
+    "Nenhuma operação desta tela modifica os arquivos originais da Base.",
+    "PDFs originais e trechos protegidos não são abertos, listados ou servidos por esta interface."
+  ].forEach((text) => {
+    list.appendChild(createElement("li", { text }));
+  });
+  card.appendChild(list);
+  section.appendChild(card);
+  return section;
+}
+
+function renderIntegrityView(data) {
+  clearStatusMessage(els.integrityView.status);
+  const content = els.integrityView.content;
+  clearNode(content);
+  content.setAttribute("aria-busy", "false");
+
+  const rows = buildIntegrityRows(data);
+  const snapshot = renderIntegritySnapshot(data);
+  content.appendChild(snapshot.section);
+  content.appendChild(renderIntegrityMetrics(data, rows, snapshot.overall));
+  content.appendChild(renderIntegrityChecks(data, rows));
+  content.appendChild(renderIntegrityDivergences(data));
+  content.appendChild(renderIntegrityManifest(data));
+  content.appendChild(renderIntegrityIssuesPanel(data));
+  content.appendChild(renderIntegritySecurity());
+
+  const meta = integrityState.meta || integrityState.envelopeMeta || {};
+  const snapshotId = meta.snapshot_id || null;
+  const loadedAt = meta.loaded_at || null;
+  setText(
+    els.integrityView.stamp,
+    snapshotId ? "Snapshot #" + snapshotId + " · " + formatDateTimeLong(loadedAt) : "Snapshot em memória"
+  );
+}
+
+function renderIntegrityViewError(error) {
+  const content = els.integrityView.content;
+  clearNode(content);
+  content.setAttribute("aria-busy", "false");
+  setText(els.integrityView.stamp, "Falha ao consultar integridade");
+  setStatusMessage(els.integrityView.status, {
+    tone: "danger",
+    title: "Não foi possível carregar a integridade",
+    message:
+      (error && error.message ? error.message : "Falha inesperada.") +
+      " As demais áreas carregadas permanecem disponíveis.",
+    action: {
+      label: "Tentar novamente",
+      onClick: () => loadIntegrityView()
+    }
+  });
+}
+
+async function loadIntegrityView() {
+  const requestId = integrityState.requestId + 1;
+  integrityState.requestId = requestId;
+  integrityState.loading = true;
+  els.integrityView.content.setAttribute("aria-busy", "true");
+  clearNode(els.integrityView.content);
+  setStatusMessage(els.integrityView.status, {
+    tone: "info",
+    title: "Carregando integridade",
+    message: "Consultando as verificações do snapshot em memória."
+  });
+
+  const results = await Promise.allSettled([
+    fetchJson("/api/integrity"),
+    fetchJson("/api/meta"),
+    fetchJson("/api/summary")
+  ]);
+  if (requestId !== integrityState.requestId) {
+    return;
+  }
+  integrityState.loading = false;
+
+  const integrityResult = results[0];
+  if (integrityResult.status === "rejected") {
+    integrityState.error = integrityResult.reason;
+    renderIntegrityViewError(integrityResult.reason);
+    return;
+  }
+
+  integrityState.error = null;
+  integrityState.data = integrityResult.value.data;
+  integrityState.envelopeMeta = integrityResult.value.meta || null;
+  integrityState.meta =
+    results[1].status === "fulfilled" ? results[1].value.data : null;
+  integrityState.summary =
+    results[2].status === "fulfilled" ? results[2].value.data : null;
+  renderIntegrityView(integrityState.data);
 }
 
 function initialize() {
@@ -4162,6 +6390,67 @@ function initialize() {
       const next = currentFormListState();
       next.offset = 0;
       navigateListState(next);
+    });
+  }
+
+  document.querySelectorAll(".sort-button[data-source-sort]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const base = sourcesState.listState || readSourceListState(state.route.params);
+      const field = normalizeSourceSortField(button.getAttribute("data-source-sort"));
+      const same = base.sort === field;
+      const next = Object.assign({}, base, {
+        sort: field,
+        order: same && base.order === "asc" ? "desc" : same ? "asc" : "asc",
+        offset: 0
+      });
+      navigateSourceListState(next);
+    });
+  });
+
+  if (els.sourceCatalog.form) {
+    els.sourceCatalog.form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      applySourceFilters(true);
+    });
+  }
+  if (els.sourceCatalog.clear) {
+    els.sourceCatalog.clear.addEventListener("click", () => {
+      if (els.sourceCatalog.search) {
+        els.sourceCatalog.search.value = "";
+      }
+      const base = sourcesState.listState || readSourceListState(state.route.params);
+      navigateSourceListState({
+        q: "",
+        filters: {},
+        sort: base.sort,
+        order: base.order,
+        limit: base.limit,
+        offset: 0
+      });
+    });
+  }
+  if (els.sourceCatalog.apply) {
+    els.sourceCatalog.apply.addEventListener("click", () => applySourceFilters(true));
+  }
+  if (els.sourceCatalog.sort) {
+    els.sourceCatalog.sort.addEventListener("change", () => {
+      const next = currentSourceFormState();
+      next.offset = 0;
+      navigateSourceListState(next);
+    });
+  }
+  if (els.sourceCatalog.order) {
+    els.sourceCatalog.order.addEventListener("change", () => {
+      const next = currentSourceFormState();
+      next.offset = 0;
+      navigateSourceListState(next);
+    });
+  }
+  if (els.sourceCatalog.pageSize) {
+    els.sourceCatalog.pageSize.addEventListener("change", () => {
+      const next = currentSourceFormState();
+      next.offset = 0;
+      navigateSourceListState(next);
     });
   }
 
