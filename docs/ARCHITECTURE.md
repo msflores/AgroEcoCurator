@@ -1,7 +1,12 @@
-# Arquitetura da primeira etapa
+# Arquitetura
 
-Esta etapa implementa apenas o **núcleo de leitura** do AgroEco Curator.
-Não há servidor HTTP, interface web, banco de dados, escrita ou aprovação.
+O projeto tem duas camadas:
+
+1. **Núcleo de leitura** (Fase 1): config, importação das regras oficiais,
+   leitura/validação dos JSONL, snapshot em memória e diagnóstico CLI.
+2. **API HTTP local** (Fase 2): serve exclusivamente o snapshot, com consultas
+   filtradas e recarga manual atômica. Não há frontend, banco de dados ou
+   escrita na Base.
 
 ## Princípios
 
@@ -9,11 +14,13 @@ Não há servidor HTTP, interface web, banco de dados, escrita ou aprovação.
 2. **Sem duplicação de regras.** Hashes, estados efetivos e elegibilidade vêm
    sempre de `schema_rules.py`.
 3. **Separação de responsabilidades.** Configuração, leitura, integração com
-   regras, snapshot e diagnóstico ficam em módulos distintos.
+   regras, snapshot, consultas e HTTP ficam em módulos distintos.
 4. **Falhas explícitas.** Divergências nunca são escondidas: aparecem com IDs,
    dimensões e motivos.
+5. **Consistência por snapshot.** Cada requisição usa um handle imutável do
+   snapshot capturado no início; a troca de snapshot é atômica.
 
-## Fluxo de carga
+## Fluxo de carga (CLI)
 
 ```
 run.py
@@ -30,20 +37,45 @@ run.py
         └── curator.report.render_report               # diagnóstico no terminal
 ```
 
+## Fluxo da API
+
+```
+serve.py
+  └── curator.api.main
+        ├── curator.config.load_config
+        ├── curator.loader.load_snapshot        # carga inicial; falha => exit 2
+        ├── curator.provider.SnapshotProvider   # handle atual + recarga
+        └── curator.api.ApiServer               # bind fixo 127.0.0.1
+              └── ApiHandler
+                    ├── validação de Host/Origin/Sec-Fetch-Site
+                    ├── captura de SnapshotHandle no início da requisição
+                    ├── curator.query.*          # filtros, sort, paginação
+                    ├── curator.serializers.*    # allowlists + envelope
+                    └── POST /api/reload
+                          ├── CSRF + corpo/caminho/parâmetros
+                          ├── exclusividade + cooldown
+                          ├── loader em novo snapshot
+                          └── troca atômica ou manutenção do anterior
+```
+
 ## Módulos
 
 | Módulo | Responsabilidade |
 | --- | --- |
 | `config.py` | Resolve o caminho da Base na ordem CLI > ambiente > arquivo local. |
-| `contract.py` | Declara campos obrigatórios, vocabulários, dimensões e versão homologada. |
+| `contract.py` | Declara campos obrigatórios, vocabulários, dimensões e versões. |
 | `jsonl.py` | Lê JSONL/JSON com diagnóstico por linha; distingue obrigatório de auxiliar. |
 | `rules_bridge.py` | Importa `schema_rules.py` por caminho, sem `sys.path` e sem `__pycache__`. |
 | `integrity.py` | Calcula hashes de arquivo, lê Git, confere manifesto e recalcula estados/perfis. |
 | `loader.py` | Orquestra validação, junção, verificações e montagem do snapshot. |
 | `models.py` | Dataclasses de snapshot, resumo, checks e metadados Git. |
-| `issues.py` | Coleta erros/avisos/observações e define a falha global. |
+| `issues.py` | Coleta erros/avisos/observações, define a falha global e sanitiza textos. |
 | `report.py` | Renderiza o diagnóstico legível e a tela de falha global. |
-| `cli.py` | Argumentos, códigos de saída e tratamento de erros. |
+| `cli.py` | Argumentos, códigos de saída e tratamento de erros do CLI. |
+| `provider.py` | Mantém o snapshot atual, `snapshot_id`, status, cooldown e recarga exclusiva. |
+| `query.py` | Parsing de parâmetros, busca, filtros, ordenação e paginação. |
+| `serializers.py` | Serializadores com allowlists, integridade por registro e envelopes. |
+| `api.py` | Servidor HTTP, rotas, CSRF, validação de origem e respostas de erro. |
 
 ## Snapshot em memória
 
@@ -55,17 +87,47 @@ O `Snapshot` carrega:
 - dicionários de exemplos, auditorias, proveniência e catálogo;
 - resultados das verificações (`content`, `blocks`, `effective`,
   `eligibility`, `rights`, `catalog`, `manifest`);
-- registros em quarentena e dimensões divergentes;
+- registros em quarentena e dimensões/registros divergentes por tipo de check;
 - resumo agregado de estados e elegibilidade;
 - lista de erros, avisos e observações.
+
+O snapshot é imutável do ponto de vista da API: a recarga cria um novo objeto e
+troca a referência do `SnapshotProvider` em uma seção crítica.
+
+## Recarga e concorrência
+
+- `SnapshotProvider` guarda um `SnapshotHandle(snapshot, snapshot_id)` imutável.
+- `get()` devolve a referência atual sem lock; a atribuição do handle é atômica.
+- `reload()` usa lock não bloqueante: se já houver recarga, responde `409`.
+- Cooldown padrão de 1 segundo; tentativa dentro da janela responde `429`.
+- Falha global (`SnapshotBuildError`) responde `422` e **não** troca o handle.
+- Erro inesperado responde `500`, também preservando o snapshot anterior.
+- `snapshot_id` só incrementa em recarga bem-sucedida.
+
+## Segurança HTTP
+
+- Bind fixo em `127.0.0.1`; a porta é configurável, o endereço não.
+- `Host` aceito apenas para `127.0.0.1`/`localhost` na porta efetiva.
+- `Origin`, quando presente, deve ser a própria origem HTTP local.
+- `Sec-Fetch-Site`, quando presente, deve ser `same-origin` ou `none`.
+- Sem CORS e sem `Access-Control-Allow-*`.
+- `POST /api/reload` exige token por processo no cabeçalho `X-AgroEco-Reload`,
+  obtido em `GET /api/reload-token`.
+- Corpo da recarga limitado a 1024 bytes; corpo, query e caminho extra são
+  rejeitados.
+- Respostas com `no-store`, `nosniff`, CSP restritiva, `DENY` de frame e
+  políticas de origem cruzada.
+- Erros sem stack trace e com caminhos absolutos sanitizados.
 
 ## Política de falhas
 
 - **Falha global** (`SnapshotBuildError`): erro estrutural, JSONL inválido,
   IDs duplicados/divergentes, dimensões ausentes, regras inimportáveis ou
-  versão incompatível. O CLI retorna `2` e não publica snapshot.
+  versão incompatível. O CLI retorna `2`; a recarga HTTP retorna `422` e mantém
+  o snapshot anterior.
 - **Degradação**: hash divergente, texto ausente/vazio, manifesto/proveniência
-  ou catálogo ausente. O CLI segue com avisos/quarentena e retorna `0`.
+  ou catálogo ausente. CLI e API seguem com avisos/quarentena; a API marca o
+  conteúdo como não confirmado.
 
 ## Importação de `schema_rules.py`
 
@@ -82,5 +144,8 @@ O `Snapshot` carrega:
   `__pycache__`.
 - `tests/test_config.py` cobre precedência de configuração.
 - `tests/test_cli.py` cobre sucesso e falha global com código de saída.
-- `tests/test_real_dataset.py` executa contra a Base real e compara
-  tamanho/mtime/hash de todos os arquivos antes e depois.
+- `tests/test_api.py` cobre rotas, filtros, paginação, serialização, estados
+  separados, fontes, erros, CSRF, origem, Host, cabeçalhos, recarga, cooldown,
+  concorrência, consistência de snapshot e ausência de escrita.
+- `tests/test_real_dataset.py` e `RealBaseApiTest` executam contra a Base real
+  e comparam tamanho/mtime/hash antes e depois.

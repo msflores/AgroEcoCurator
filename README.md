@@ -1,12 +1,13 @@
 # AgroEco Curator
 
 Núcleo de **leitura somente leitura** da Base de Datasets Agroecológicos.
-Esta primeira etapa carrega a Base, relaciona exemplos e avaliações, confere
-hashes e integridade, monta um snapshot em memória e apresenta um diagnóstico
-pelo terminal.
+A Fase 1 carrega a Base, relaciona exemplos e avaliações, confere hashes e
+integridade, monta um snapshot em memória e apresenta um diagnóstico pelo
+terminal. A Fase 2 expõe esse snapshot por uma **API HTTP local somente
+leitura**, com recarga manual.
 
-> Esta etapa **não** inclui API HTTP, interface web, banco de dados, escrita,
-> edição, aprovação, PDFs ou trechos protegidos.
+> Não há frontend, banco de dados, escrita, edição, aprovação, PDFs ou trechos
+> protegidos. A API serve exclusivamente o snapshot já carregado.
 
 ## Objetivo
 
@@ -24,21 +25,27 @@ sem duplicar regras de negócio. As regras oficiais continuam em
 
 ```
 agroeco-curator/
-├── run.py                     # ponto de entrada do diagnóstico CLI
+├── run.py                     # diagnóstico CLI
+├── serve.py                   # API HTTP local (127.0.0.1)
 ├── config.example.json        # exemplo de configuração
 ├── curator/
+│   ├── api.py                 # servidor HTTP, rotas e segurança
 │   ├── cli.py                 # interface de linha de comando
 │   ├── config.py              # resolução do caminho da Base
-│   ├── contract.py            # contrato estrutural e vocabulários
-│   ├── jsonl.py               # leitura tolerante de JSONL/JSON
-│   ├── rules_bridge.py        # importação controlada de schema_rules.py
+│   ├── contract.py            # contrato estrutural e versão da API
 │   ├── integrity.py           # hashes, Git, manifesto e recálculos
+│   ├── issues.py              # erros, avisos e sanitização
+│   ├── jsonl.py               # leitura tolerante de JSONL/JSON
 │   ├── loader.py              # carregamento, junção e snapshot
 │   ├── models.py              # modelos do snapshot
-│   ├── issues.py              # erros, avisos e observações
-│   └── report.py              # renderização do diagnóstico
+│   ├── provider.py            # snapshot atual e recarga atômica
+│   ├── query.py               # filtros, busca, ordenação e paginação
+│   ├── report.py              # diagnóstico no terminal
+│   ├── rules_bridge.py        # importação controlada de schema_rules.py
+│   └── serializers.py         # allowlists e envelopes JSON
 ├── docs/
-│   ├── ARCHITECTURE.md        # decisões e fluxo de carga
+│   ├── API.md                 # rotas, parâmetros, segurança e recarga
+│   ├── ARCHITECTURE.md        # decisões e fluxo de carga/API
 │   └── READ_CONTRACT.md       # contrato de leitura da Base
 └── tests/                     # testes com unittest
 ```
@@ -99,6 +106,30 @@ Códigos de saída:
   configuração.
 - `1`: erro inesperado.
 
+## Executar a API local
+
+```bash
+python3 serve.py --dataset-root ../base-datasets-agroecologicos
+```
+
+A API escuta **somente** em `127.0.0.1`, na porta padrão `8765`. Para outra
+porta:
+
+```bash
+python3 serve.py --dataset-root ../base-datasets-agroecologicos --port 9000
+```
+
+O endereço de bind não é configurável. A recarga manual é feita por
+`POST /api/reload` e exige o cabeçalho CSRF `X-AgroEco-Reload`, obtido em
+`GET /api/reload-token`. Uma falha de recarga mantém o snapshot anterior.
+
+Rotas principais: `/api/health`, `/api/meta`, `/api/summary`,
+`/api/integrity`, `/api/examples`, `/api/examples/{id}`, `/api/sources`,
+`/api/sources/{id}`, `/api/reload-token` e `/api/reload`.
+
+Consulte [`docs/API.md`](docs/API.md) para parâmetros, envelopes, filtros,
+códigos HTTP e exemplos.
+
 ## Testes
 
 ```bash
@@ -109,13 +140,18 @@ Os testes usam fixtures sintéticas em diretórios temporários e também execut
 uma integração contra a Base real. A suíte verifica que nenhum arquivo da Base
 é criado ou modificado durante a leitura.
 
-## Garantias desta etapa
+## Garantias
 
 - A Base de Datasets é tratada como **somente leitura**.
 - `schema_rules.py` é importado sem criar `__pycache__` dentro da Base.
 - Hashes e elegibilidade são sempre calculados pelas funções oficiais.
 - Registros com hash de conteúdo divergente ou texto ausente/vazio vão para
   quarentena e não recebem validação de conteúdo.
-- Divergências são exibidas com IDs e motivos no diagnóstico.
+- Divergências são exibidas com IDs e motivos no diagnóstico e na API.
+- A API não serve PDFs, trechos protegidos, arquivos estáticos ou caminhos
+  absolutos.
+- As respostas identificam o snapshot usado; recargas são atômicas e mantêm o
+  snapshot anterior em caso de falha.
 
-Consulte `docs/READ_CONTRACT.md` e `docs/ARCHITECTURE.md` para detalhes.
+Consulte `docs/READ_CONTRACT.md`, `docs/ARCHITECTURE.md` e `docs/API.md` para
+detalhes.

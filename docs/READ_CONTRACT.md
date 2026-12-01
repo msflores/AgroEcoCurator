@@ -73,3 +73,22 @@ canônico. O diagnóstico lista os IDs afetados e o motivo.
 - **`human_review`** é a decisão editorial do registro.
 - **`review.<dimensão>.human.status`** é a revisão humana dimensional.
 - Os dois conceitos são reportados separadamente.
+
+## Uso pela API (Fase 2)
+
+A API HTTP não lê arquivos por requisição. Ela serializa exclusivamente o
+`Snapshot` já construído pelo carregador, com allowlists explícitas:
+
+- a listagem de exemplos retorna apenas prévia da pergunta, estados e
+  metadados; o detalhe retorna as mensagens completas de `prompt`/`completion`;
+- a revisão automatizada, a revisão humana dimensional, a revisão editorial e a
+  elegibilidade aparecem em campos distintos;
+- registros em quarentena são serializados com `content.confirmed: false` e o
+  motivo; nunca são apresentados como conteúdo validado;
+- o catálogo expõe metadados das fontes, mas **não** expõe `original_ref` e não
+  abre, lê, lista ou serve PDFs/trechos;
+- caminhos absolutos são sanitizados nas respostas;
+- `POST /api/reload` relê os mesmos arquivos da whitelist em modo somente
+  leitura, monta um novo snapshot e só o publica se não houver falha global.
+
+Consulte `docs/API.md` para rotas, parâmetros e códigos HTTP.
