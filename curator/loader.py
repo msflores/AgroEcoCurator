@@ -906,13 +906,13 @@ def load_snapshot(config: Config) -> Snapshot:
             )
 
     content_check, quarantined = check_content_hashes(examples, audits, rules, collector)
-    block_check = check_block_hashes(audits, rules, collector)
-    effective_check = check_effective(audits, rules, collector)
-    eligibility_check = check_eligibility(
+    block_check, divergent_dimensions = check_block_hashes(audits, rules, collector)
+    effective_check, divergent_effective = check_effective(audits, rules, collector)
+    eligibility_check, divergent_eligibility = check_eligibility(
         examples, audits, prompt_hashes, rules, collector
     )
-    rights_check = check_rights(audits, catalog, rules, collector)
-    catalog_check = check_catalog_eligibility(catalog, rules, collector)
+    rights_check, divergent_rights = check_rights(audits, catalog, rules, collector)
+    catalog_check, divergent_catalog = check_catalog_eligibility(catalog, rules, collector)
 
     loaded_files: dict[str, Path] = {
         EXAMPLES_REL: examples_path,
@@ -956,14 +956,6 @@ def load_snapshot(config: Config) -> Snapshot:
             f"Metadados Git indisponíveis: {git.error or 'repositório não detectado'}.",
         )
 
-    divergent_dimensions = {
-        (issue.example_id, issue.dimension)
-        for issue in collector.issues
-        if issue.code == "block_hash_mismatch"
-        and issue.example_id is not None
-        and issue.dimension is not None
-    }
-
     summary = _build_summary(audits, catalog, rules)
 
     return Snapshot(
@@ -994,4 +986,8 @@ def load_snapshot(config: Config) -> Snapshot:
         issues=collector.issues,
         manifest_unverified=manifest_unverified,
         loaded_files=loaded_files,
+        divergent_effective=divergent_effective,
+        divergent_eligibility=divergent_eligibility,
+        divergent_rights=divergent_rights,
+        divergent_catalog=divergent_catalog,
     )

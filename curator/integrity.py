@@ -150,8 +150,9 @@ def check_block_hashes(
     audits: dict[str, dict[str, Any]],
     rules: RulesModule,
     collector: IssueCollector,
-) -> Check:
+) -> tuple[Check, set[tuple[str, str]]]:
     check = Check(total=len(audits) * len(rules.dimensions))
+    divergent: set[tuple[str, str]] = set()
     for example_id, audit in audits.items():
         expected = audit.get("content_sha256")
         review = audit.get("review") or {}
@@ -162,6 +163,7 @@ def check_block_hashes(
                 check.ok += 1
             else:
                 check.divergent += 1
+                divergent.add((example_id, dimension))
                 collector.warning(
                     "block_hash_mismatch",
                     "Hash do bloco dimensional divergente do hash do registro "
@@ -169,15 +171,16 @@ def check_block_hashes(
                     example_id=example_id,
                     dimension=dimension,
                 )
-    return check
+    return check, divergent
 
 
 def check_effective(
     audits: dict[str, dict[str, Any]],
     rules: RulesModule,
     collector: IssueCollector,
-) -> Check:
+) -> tuple[Check, set[tuple[str, str]]]:
     check = Check(total=len(audits) * len(rules.dimensions))
+    divergent: set[tuple[str, str]] = set()
     for example_id, audit in audits.items():
         review = audit.get("review") or {}
         for dimension in rules.dimensions:
@@ -188,6 +191,7 @@ def check_effective(
                 calculated = rules.module.compute_effective(automated, human)
             except Exception as exc:  # noqa: BLE001
                 check.divergent += 1
+                divergent.add((example_id, dimension))
                 collector.warning(
                     "effective_error",
                     f"Não foi possível recalcular o estado efetivo: {exc}",
@@ -200,13 +204,14 @@ def check_effective(
                 check.ok += 1
             else:
                 check.divergent += 1
+                divergent.add((example_id, dimension))
                 collector.warning(
                     "effective_mismatch",
                     f"Estado efetivo divergente (armazenado={stored!r}, calculado={calculated!r}).",
                     example_id=example_id,
                     dimension=dimension,
                 )
-    return check
+    return check, divergent
 
 
 def check_eligibility(
@@ -215,8 +220,9 @@ def check_eligibility(
     prompt_hashes: dict[str, str],
     rules: RulesModule,
     collector: IssueCollector,
-) -> Check:
+) -> tuple[Check, set[str]]:
     check = Check(total=len(audits))
+    divergent: set[str] = set()
     for example_id, audit in audits.items():
         example = examples.get(example_id)
         if example is None or _text_problem(example):
@@ -243,6 +249,7 @@ def check_eligibility(
             calculated = rules.module.compute_eligibility(audit, example, prompt_sha)
         except Exception as exc:  # noqa: BLE001
             check.divergent += 1
+            divergent.add(example_id)
             collector.warning(
                 "eligibility_error",
                 f"Não foi possível recalcular a elegibilidade: {exc}",
@@ -256,6 +263,7 @@ def check_eligibility(
             check.ok += 1
         else:
             check.divergent += 1
+            divergent.add(example_id)
             collector.warning(
                 "eligibility_mismatch",
                 "Perfis de elegibilidade divergentes do cálculo oficial "
@@ -263,7 +271,7 @@ def check_eligibility(
                 f"publicação={'ok' if publication_ok else 'divergente'}).",
                 example_id=example_id,
             )
-    return check
+    return check, divergent
 
 
 def check_rights(
@@ -271,11 +279,12 @@ def check_rights(
     catalog: dict[str, dict[str, Any]],
     rules: RulesModule,
     collector: IssueCollector,
-) -> Check:
+) -> tuple[Check, set[str]]:
     if not catalog:
-        return Check(total=0, skipped=len(audits))
+        return Check(total=0, skipped=len(audits)), set()
 
     check = Check(total=len(audits))
+    divergent: set[str] = set()
     for example_id, audit in audits.items():
         source_ids = audit.get("source_ids") or []
         statuses: list[str] = []
@@ -299,6 +308,7 @@ def check_rights(
             calculated = rules.module.expected_rights_status_from_sources(statuses)
         except Exception as exc:  # noqa: BLE001
             check.divergent += 1
+            divergent.add(example_id)
             collector.warning(
                 "rights_error",
                 f"Não foi possível recalcular os direitos agregados: {exc}",
@@ -310,20 +320,22 @@ def check_rights(
             check.ok += 1
         else:
             check.divergent += 1
+            divergent.add(example_id)
             collector.warning(
                 "rights_status_mismatch",
                 f"Direitos agregados divergentes (armazenado={stored!r}, calculado={calculated!r}).",
                 example_id=example_id,
             )
-    return check
+    return check, divergent
 
 
 def check_catalog_eligibility(
     catalog: dict[str, dict[str, Any]],
     rules: RulesModule,
     collector: IssueCollector,
-) -> Check:
+) -> tuple[Check, set[str]]:
     check = Check(total=len(catalog))
+    divergent: set[str] = set()
     for source_id, row in catalog.items():
         status = row.get("rights_status")
         stored = row.get("eligible_for_1a")
@@ -334,6 +346,7 @@ def check_catalog_eligibility(
             calculated = rules.module.eligible_for_1a(status)
         except Exception as exc:  # noqa: BLE001
             check.divergent += 1
+            divergent.add(source_id)
             collector.warning(
                 "catalog_eligibility_error",
                 f"Não foi possível recalcular eligible_for_1a: {exc}",
@@ -344,12 +357,13 @@ def check_catalog_eligibility(
             check.ok += 1
         else:
             check.divergent += 1
+            divergent.add(source_id)
             collector.warning(
                 "catalog_eligibility_mismatch",
                 f"eligible_for_1a divergente (armazenado={stored}, calculado={calculated}).",
                 path=source_id,
             )
-    return check
+    return check, divergent
 
 
 def check_manifest(

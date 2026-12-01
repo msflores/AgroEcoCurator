@@ -78,6 +78,10 @@ class Snapshot:
     issues: list[Issue]
     manifest_unverified: list[str] = field(default_factory=list)
     loaded_files: dict[str, Path] = field(default_factory=dict)
+    divergent_effective: set[tuple[str, str]] = field(default_factory=set)
+    divergent_eligibility: set[str] = field(default_factory=set)
+    divergent_rights: set[str] = field(default_factory=set)
+    divergent_catalog: set[str] = field(default_factory=set)
 
     @property
     def warnings(self) -> list[Issue]:
