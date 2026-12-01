@@ -9,6 +9,20 @@ from typing import Literal
 Severity = Literal["error", "warning", "info"]
 
 
+def sanitize_text(value: str | None, root: Path) -> str | None:
+    """Remove caminhos absolutos conhecidos antes de expor um texto na API."""
+    if value is None:
+        return None
+    candidates = {
+        str(root),
+        str(root.resolve()),
+        root.as_posix(),
+    }
+    for candidate in sorted((c for c in candidates if c), key=len, reverse=True):
+        value = value.replace(candidate, "<base>")
+    return value
+
+
 @dataclass(frozen=True)
 class Issue:
     severity: Severity
