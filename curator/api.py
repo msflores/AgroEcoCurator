@@ -240,6 +240,16 @@ class ApiHandler(BaseHTTPRequestHandler):
             return "reload", "", {"POST"}
         if path == "/":
             return "static", "index.html", {"GET", "HEAD"}
+        if path == "/exemplos" or path == "/exemplos/":
+            return "static", "index.html", {"GET", "HEAD"}
+        if path.startswith("/exemplos/"):
+            identifier = unquote(path[len("/exemplos/") :])
+            if identifier.endswith("/"):
+                identifier = identifier[:-1]
+            if not identifier or "/" in identifier:
+                raise ApiError(404, "not_found", "Exemplo não encontrado.")
+            self._validate_identifier(identifier)
+            return "static", "index.html", {"GET", "HEAD"}
         if path.startswith("/ui/"):
             return "static", path[len("/ui/") :], {"GET", "HEAD"}
         raise ApiError(404, "not_found", "Rota não encontrada.")

@@ -49,7 +49,42 @@ const els = {
     warnings: document.getElementById("integrity-warnings"),
     manifest: document.getElementById("integrity-manifest")
   },
-  pendingList: document.getElementById("pending-list")
+  pendingList: document.getElementById("pending-list"),
+  views: {
+    overview: document.getElementById("view-overview"),
+    examples: document.getElementById("view-examples"),
+    example: document.getElementById("view-example")
+  },
+  nav: {
+    overview: document.querySelector('[data-nav="overview"]'),
+    examples: document.querySelector('[data-nav="examples"]')
+  },
+  examples: {
+    stamp: document.getElementById("examples-stamp"),
+    indicators: document.getElementById("examples-indicators"),
+    indicatorsNote: document.getElementById("examples-indicators-note"),
+    form: document.getElementById("examples-filter-form"),
+    search: document.getElementById("examples-search"),
+    clear: document.getElementById("examples-clear"),
+    filterPanel: document.getElementById("examples-filter-panel"),
+    filters: document.getElementById("examples-filters"),
+    filterCount: document.getElementById("examples-filter-count"),
+    sort: document.getElementById("examples-sort"),
+    order: document.getElementById("examples-order"),
+    pageSize: document.getElementById("examples-page-size"),
+    apply: document.getElementById("examples-apply"),
+    status: document.getElementById("examples-status"),
+    count: document.getElementById("examples-count"),
+    pageLabel: document.getElementById("examples-page-label"),
+    tbody: document.getElementById("examples-tbody"),
+    pagination: document.getElementById("examples-pagination")
+  },
+  example: {
+    back: document.getElementById("detail-back"),
+    nav: document.getElementById("detail-nav"),
+    status: document.getElementById("detail-status"),
+    content: document.getElementById("example-content")
+  }
 };
 
 const state = {
@@ -59,7 +94,35 @@ const state = {
   reloading: false,
   cooldown: 0,
   cooldownTimer: null,
-  lastSuccessfulLoad: null
+  lastSuccessfulLoad: null,
+  route: { name: "overview", exampleId: null, params: new URLSearchParams() }
+};
+
+const examplesState = {
+  reference: null,
+  referencePromise: null,
+  referenceTotal: 0,
+  referenceError: null,
+  items: null,
+  total: 0,
+  loading: false,
+  error: null,
+  requestId: 0,
+  listState: null,
+  snapshotId: null
+};
+
+const detailState = {
+  exampleId: null,
+  data: null,
+  context: new URLSearchParams(),
+  contextItems: null,
+  contextTotal: 0,
+  contextIndex: -1,
+  contextError: null,
+  loading: false,
+  error: null,
+  requestId: 0
 };
 
 const numberFormatter = new Intl.NumberFormat("pt-BR");
@@ -116,6 +179,158 @@ const INTEGRITY_LABELS = {
   warning: "Atenção",
   divergence: "Divergência",
   unverified: "Não verificado"
+};
+
+const AUTOMATED_SHORT_LABELS = {
+  pass: "Passou",
+  flag: "Sinalizado",
+  not_applicable: "Não aplicável"
+};
+
+const HUMAN_SHORT_LABELS = {
+  pending: "Pendente",
+  approved: "Aprovada",
+  corrected: "Corrigida",
+  rejected: "Rejeitada",
+  not_applicable: "Não aplicável",
+  stale: "Desatualizada"
+};
+
+const EFFECTIVE_LABELS = {
+  automated_pass: "Automatizada aprovada",
+  needs_human: "Aguarda revisão humana",
+  not_applicable: "Não aplicável",
+  human_approved: "Aprovação humana",
+  human_corrected: "Correção humana",
+  human_rejected: "Rejeição humana"
+};
+
+const ELIGIBILITY_STATUS_LABELS = {
+  eligible: "Elegível",
+  blocked: "Bloqueado",
+  not_evaluated: "Não avaliado"
+};
+
+const CONTENT_STATUS_LABELS = {
+  validated: "Correspondência confirmada",
+  divergent: "Divergência",
+  unavailable: "Não confirmado"
+};
+
+const EDITORIAL_FULL_LABELS = {
+  approved: "Aprovado",
+  pending: "Pendente",
+  rejected: "Rejeitado",
+  draft: "Rascunho"
+};
+
+const ROLE_LABELS = {
+  user: "Usuário",
+  assistant: "Assistente",
+  system: "Sistema"
+};
+
+const SPLIT_LABELS = {
+  pilot_review: "Revisão do piloto",
+  train: "Treino",
+  validation: "Validação",
+  test: "Teste"
+};
+
+const EXAMPLE_STATUS_LABELS = {
+  in_review: "Em revisão",
+  approved: "Aprovado",
+  rejected: "Rejeitado",
+  draft: "Rascunho"
+};
+
+const PUBLICATION_DECISION_LABELS = {
+  not_evaluated: "Não avaliada",
+  approved: "Aprovada",
+  rejected: "Rejeitada"
+};
+
+const RIGHTS_STATUS_LABELS = {
+  cleared: "Liberados",
+  cleared_with_attribution: "Liberados com atribuição",
+  pending: "Pendentes",
+  mixed_pending: "Parcialmente pendentes",
+  official_text_no_copyright: "Texto oficial sem direito autoral"
+};
+
+const LICENSE_STATUS_LABELS = {
+  approved_with_restrictions: "Aprovada com restrições",
+  license_not_declared: "Licença não declarada",
+  mixed_eligible: "Parcialmente elegível",
+  mixed_pending: "Parcialmente pendente",
+  pending_license: "Licença pendente"
+};
+
+const PRODUCTION_METHOD_LABELS = {
+  manual: "Manual",
+  teacher_assisted: "Assistido por teacher",
+  synthetic: "Sintético"
+};
+
+const SOURCE_AUTHORITY_LABELS = {
+  peer_reviewed_journal: "Periódico revisado por pares",
+  official_public_body: "Órgão público oficial",
+  mixed: "Mista"
+};
+
+const RESOLUTION_STATUS_LABELS = {
+  pending: "Pendente",
+  resolved: "Resolvida",
+  rejected: "Rejeitada"
+};
+
+const RISK_TAG_LABELS = {
+  lab_analysis_needed: "Análise laboratorial necessária",
+  technical_data_missing: "Dados técnicos ausentes",
+  professional_practice_limit: "Limite de prática profissional",
+  therapeutic_claim: "Alegação terapêutica",
+  veterinary_prescription: "Prescrição veterinária",
+  agronomic_prescription: "Prescrição agronômica",
+  regulated_use: "Uso regulamentado"
+};
+
+const DEFAULT_PAGE_SIZE = 25;
+const REFERENCE_LIMIT = 200;
+const LIST_FILTER_KEYS = [
+  "q",
+  "category",
+  "competency_area",
+  "dimension",
+  "automated_status",
+  "human_status",
+  "editorial",
+  "rights_status",
+  "split",
+  "example_status",
+  "publication_decision",
+  "eligibility_reason",
+  "source"
+];
+const LIST_CONTEXT_KEYS = LIST_FILTER_KEYS.concat(["sort", "order", "limit", "offset"]);
+const SORTABLE_FIELDS = {
+  example_id: true,
+  category: true,
+  competency_area: true,
+  editorial: true
+};
+const QUERY_VALUE_KEYS = {
+  category: true,
+  competency_area: true,
+  dimension: true,
+  automated_status: true,
+  human_status: true,
+  editorial: true,
+  rights_status: true,
+  split: true,
+  example_status: true,
+  publication_decision: true,
+  eligibility_reason: true,
+  source: true
 };
 
 class UiError extends Error {
@@ -210,6 +425,318 @@ function sumCounts(counts) {
     const value = Number(counts[key]);
     return total + (Number.isFinite(value) ? value : 0);
   }, 0);
+}
+
+function uniqueValues(values) {
+  const seen = Object.create(null);
+  const result = [];
+  values.forEach((value) => {
+    if (value === undefined || value === null || value === "") {
+      return;
+    }
+    const key = String(value);
+    if (seen[key]) {
+      return;
+    }
+    seen[key] = true;
+    result.push(value);
+  });
+  return result;
+}
+
+function sortedValues(values, labeler) {
+  return uniqueValues(values).sort((left, right) => {
+    const leftLabel = labeler ? labeler(left) : String(left);
+    const rightLabel = labeler ? labeler(right) : String(right);
+    return leftLabel.localeCompare(rightLabel, "pt-BR", { sensitivity: "base" });
+  });
+}
+
+function toInteger(value, fallback) {
+  const parsed = Number.parseInt(value, 10);
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+function clamp(value, minimum, maximum) {
+  return Math.min(maximum, Math.max(minimum, value));
+}
+
+function categoryLabel(value) {
+  if (!value) {
+    return "—";
+  }
+  const match = /^([A-Z])_(.+)$/.exec(String(value));
+  if (!match) {
+    return humanize(value);
+  }
+  return match[1] + " · " + humanize(match[2]);
+}
+
+function reasonLabel(value) {
+  return REASON_LABELS[value] || humanize(value);
+}
+
+function riskTagLabel(value) {
+  return RISK_TAG_LABELS[value] || humanize(value);
+}
+
+function splitLabel(value) {
+  return SPLIT_LABELS[value] || humanize(value);
+}
+
+function exampleStatusLabel(value) {
+  return EXAMPLE_STATUS_LABELS[value] || humanize(value);
+}
+
+function publicationDecisionLabel(value) {
+  return PUBLICATION_DECISION_LABELS[value] || humanize(value);
+}
+
+function rightsStatusLabel(value) {
+  return RIGHTS_STATUS_LABELS[value] || humanize(value);
+}
+
+function licenseStatusLabel(value) {
+  return LICENSE_STATUS_LABELS[value] || humanize(value);
+}
+
+function productionMethodLabel(value) {
+  return PRODUCTION_METHOD_LABELS[value] || humanize(value);
+}
+
+function sourceAuthorityLabel(value) {
+  return SOURCE_AUTHORITY_LABELS[value] || humanize(value);
+}
+
+function resolutionStatusLabel(value) {
+  return RESOLUTION_STATUS_LABELS[value] || humanize(value);
+}
+
+function contentLabel(status) {
+  return CONTENT_STATUS_LABELS[status] || "Não verificado";
+}
+
+function contentTone(status) {
+  if (status === "validated") {
+    return "success";
+  }
+  if (status === "divergent") {
+    return "danger";
+  }
+  if (status === "unavailable") {
+    return "warning";
+  }
+  return "neutral";
+}
+
+function integrityTone(status) {
+  if (status === "ok") {
+    return "success";
+  }
+  if (status === "divergent") {
+    return "danger";
+  }
+  return "neutral";
+}
+
+function integrityLabel(status, useCorrespondence) {
+  if (status === "ok") {
+    return useCorrespondence ? "Correspondência confirmada" : "Verificado";
+  }
+  if (status === "divergent") {
+    return "Divergência";
+  }
+  return "Não verificado";
+}
+
+function automatedTone(status) {
+  if (status === "pass") {
+    return "success";
+  }
+  if (status === "flag") {
+    return "warning";
+  }
+  return "neutral";
+}
+
+function humanTone(status) {
+  if (status === "approved") {
+    return "success";
+  }
+  if (status === "corrected") {
+    return "info";
+  }
+  if (status === "rejected") {
+    return "danger";
+  }
+  if (status === "stale") {
+    return "warning";
+  }
+  return "neutral";
+}
+
+function effectiveTone(status) {
+  if (status === "automated_pass" || status === "human_approved" || status === "human_corrected") {
+    return "success";
+  }
+  if (status === "needs_human") {
+    return "warning";
+  }
+  if (status === "human_rejected") {
+    return "danger";
+  }
+  return "neutral";
+}
+
+function editorialTone(status) {
+  if (status === "approved") {
+    return "success";
+  }
+  if (status === "rejected") {
+    return "danger";
+  }
+  return "neutral";
+}
+
+function eligibilityTone(status) {
+  if (status === "eligible") {
+    return "success";
+  }
+  return "neutral";
+}
+
+function badge(text, tone) {
+  return createElement("span", {
+    className: "badge badge--" + (tone || "unverified"),
+    text: text === undefined || text === null || text === "" ? "—" : text
+  });
+}
+
+function smallBadge(text, tone) {
+  return createElement("span", {
+    className: "badge badge--small badge--" + (tone || "unverified"),
+    text: text === undefined || text === null || text === "" ? "—" : text
+  });
+}
+
+function contentBadge(status) {
+  return badge(contentLabel(status), contentTone(status));
+}
+
+function automatedBadge(status) {
+  return smallBadge(AUTOMATED_SHORT_LABELS[status] || humanize(status), automatedTone(status));
+}
+
+function humanBadge(status) {
+  return smallBadge(HUMAN_SHORT_LABELS[status] || humanize(status), humanTone(status));
+}
+
+function effectiveBadge(status) {
+  return smallBadge(EFFECTIVE_LABELS[status] || humanize(status), effectiveTone(status));
+}
+
+function editorialBadge(status) {
+  return smallBadge(EDITORIAL_FULL_LABELS[status] || humanize(status), editorialTone(status));
+}
+
+function eligibilityBadge(status) {
+  return smallBadge(
+    ELIGIBILITY_STATUS_LABELS[status] || humanize(status),
+    eligibilityTone(status)
+  );
+}
+
+function appendDefinition(container, label, value, options) {
+  const settings = options || {};
+  if (value === undefined || value === null || value === "") {
+    return;
+  }
+  const row = createElement("div", { className: "definition-row" });
+  row.appendChild(createElement("dt", { text: label }));
+  const detail = createElement("dd", { className: settings.mono ? "mono" : "" });
+  if (Array.isArray(value)) {
+    if (!value.length) {
+      return;
+    }
+    detail.appendChild(createElement("span", { text: value.join(", ") }));
+  } else {
+    detail.textContent = String(value);
+  }
+  row.appendChild(detail);
+  container.appendChild(row);
+}
+
+function appendChipList(container, values, labeler, emptyText) {
+  const items = Array.isArray(values) ? values.filter((value) => value !== undefined && value !== null) : [];
+  if (!items.length) {
+    container.appendChild(
+      createElement("p", { className: "empty-state", text: emptyText || "Nenhum item registrado." })
+    );
+    return;
+  }
+  const list = createElement("ul", { className: "inline-list" });
+  items.forEach((value) => {
+    list.appendChild(
+      createElement("li", { text: labeler ? labeler(value) : String(value) })
+    );
+  });
+  container.appendChild(list);
+}
+
+function messagesOf(value) {
+  return Array.isArray(value) ? value : [];
+}
+
+function messageRoleLabel(role) {
+  return ROLE_LABELS[role] || humanize(role);
+}
+
+function setStatusMessage(container, options) {
+  const settings = options || {};
+  clearNode(container);
+  if (!settings.title && !settings.message) {
+    return;
+  }
+  const tone = settings.tone || "info";
+  const notice = createElement("div", { className: "notice notice--" + tone });
+  const content = createElement("div", { className: "notice-content" });
+  if (settings.title) {
+    content.appendChild(createElement("p", { className: "notice-title", text: settings.title }));
+  }
+  if (settings.message) {
+    content.appendChild(createElement("p", { className: "notice-message", text: settings.message }));
+  }
+  notice.appendChild(content);
+  if (settings.action) {
+    const actions = createElement("div", { className: "notice-actions" });
+    const button = createElement("button", {
+      className: "button button--small button--quiet",
+      text: settings.action.label,
+      attrs: { type: "button" }
+    });
+    button.addEventListener("click", settings.action.onClick);
+    actions.appendChild(button);
+    notice.appendChild(actions);
+  }
+  container.appendChild(notice);
+}
+
+function clearStatusMessage(container) {
+  clearNode(container);
+}
+
+function actionButton(label, onClick, options) {
+  const settings = options || {};
+  const button = createElement("button", {
+    className: "button " + (settings.className || "button--small button--quiet"),
+    text: label,
+    attrs: { type: "button" }
+  });
+  if (settings.disabled) {
+    button.disabled = true;
+  }
+  button.addEventListener("click", onClick);
+  return button;
 }
 
 function setAppState(label, tone) {
@@ -1540,6 +2067,7 @@ async function handleReload() {
         message:
           "Snapshot #" + snapshotId + " publicado e indicadores atualizados."
       });
+      refreshActiveRouteView();
     } else {
       refreshFailed = true;
       showNotice({
@@ -1583,8 +2111,2068 @@ async function handleReload() {
   }
 }
 
+/* ------------------------------------------------------------------ rotas */
+
+function parseRoute() {
+  const path = window.location.pathname;
+  const params = new URLSearchParams(window.location.search);
+  if (path === "/exemplos" || path === "/exemplos/") {
+    return { name: "examples", exampleId: null, params };
+  }
+  const match = /^\/exemplos\/([^/]+)\/?$/.exec(path);
+  if (match) {
+    let identifier = match[1];
+    try {
+      identifier = decodeURIComponent(identifier);
+    } catch (error) {
+      identifier = match[1];
+    }
+    return { name: "example", exampleId: identifier, params };
+  }
+  return { name: "overview", exampleId: null, params };
+}
+
+function setActiveNav(name) {
+  const items = [els.nav.overview, els.nav.examples];
+  items.forEach((item) => {
+    if (!item) {
+      return;
+    }
+    const active = item.getAttribute("data-nav") === name;
+    item.classList.toggle("nav-item--active", active);
+    if (active) {
+      item.setAttribute("aria-current", "page");
+    } else {
+      item.removeAttribute("aria-current");
+    }
+  });
+}
+
+function showView(name) {
+  Object.keys(els.views).forEach((key) => {
+    const view = els.views[key];
+    if (view) {
+      view.hidden = key !== name;
+    }
+  });
+}
+
+function scrollPageTop() {
+  try {
+    window.scrollTo({ top: 0, behavior: "auto" });
+  } catch (error) {
+    window.scrollTo(0, 0);
+  }
+}
+
+function renderRoute(options) {
+  const settings = options || {};
+  const route = parseRoute();
+  state.route = route;
+  showView(route.name);
+  document.body.setAttribute("data-view", route.name);
+
+  if (route.name === "example") {
+    setActiveNav("examples");
+    document.title = "AgroEco Curator — " + route.exampleId;
+    loadExampleDetail(route.exampleId, route.params);
+  } else if (route.name === "examples") {
+    setActiveNav("examples");
+    document.title = "AgroEco Curator — Exemplos";
+    loadExamplesView();
+  } else {
+    setActiveNav("overview");
+    document.title = "AgroEco Curator — Visão geral";
+    if (!state.hasData && !state.loading) {
+      loadDashboard();
+    }
+  }
+
+  if (settings.scroll !== false) {
+    scrollPageTop();
+  }
+}
+
+function navigateTo(url) {
+  history.pushState({}, "", url);
+  renderRoute({ scroll: true });
+}
+
+function handleInternalLink(event) {
+  if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+    return;
+  }
+  const target = event.target;
+  if (!target || typeof target.closest !== "function") {
+    return;
+  }
+  const anchor = target.closest("a[data-internal]");
+  if (!anchor) {
+    return;
+  }
+  const href = anchor.getAttribute("href");
+  if (!href || href.charAt(0) === "#") {
+    return;
+  }
+  event.preventDefault();
+  navigateTo(href);
+}
+
+/* --------------------------------------------------------------- lista */
+
+const PAGE_SIZES = [10, 25, 50];
+
+function normalizePageSize(value) {
+  const parsed = toInteger(value, DEFAULT_PAGE_SIZE);
+  return PAGE_SIZES.indexOf(parsed) === -1 ? DEFAULT_PAGE_SIZE : parsed;
+}
+
+function normalizeSortField(value) {
+  if (!els.examples.sort) {
+    return "example_id";
+  }
+  const options = Array.prototype.slice.call(els.examples.sort.options);
+  return options.some((option) => option.value === value) ? value : "example_id";
+}
+
+function readListState(params) {
+  const listState = {
+    q: (params.get("q") || "").trim(),
+    filters: {},
+    sort: normalizeSortField(params.get("sort")),
+    order: params.get("order") === "desc" ? "desc" : "asc",
+    limit: normalizePageSize(params.get("limit")),
+    offset: Math.max(0, toInteger(params.get("offset"), 0))
+  };
+  LIST_FILTER_KEYS.forEach((key) => {
+    if (key === "q") {
+      return;
+    }
+    const value = params.get(key);
+    if (value !== null && value !== "") {
+      listState.filters[key] = value;
+    }
+  });
+  return listState;
+}
+
+function buildApiListParams(listState) {
+  const params = new URLSearchParams();
+  if (listState.q) {
+    params.set("q", listState.q);
+  }
+  Object.keys(listState.filters).forEach((key) => {
+    const value = listState.filters[key];
+    if (value !== undefined && value !== null && value !== "") {
+      params.set(key, value);
+    }
+  });
+  params.set("sort", listState.sort);
+  params.set("order", listState.order);
+  params.set("limit", String(listState.limit));
+  params.set("offset", String(listState.offset));
+  return params;
+}
+
+function buildListUrl(listState, hash) {
+  const params = new URLSearchParams();
+  if (listState.q) {
+    params.set("q", listState.q);
+  }
+  Object.keys(listState.filters).forEach((key) => {
+    const value = listState.filters[key];
+    if (value !== undefined && value !== null && value !== "") {
+      params.set(key, value);
+    }
+  });
+  if (listState.sort !== "example_id") {
+    params.set("sort", listState.sort);
+  }
+  if (listState.order !== "asc") {
+    params.set("order", listState.order);
+  }
+  if (listState.limit !== DEFAULT_PAGE_SIZE) {
+    params.set("limit", String(listState.limit));
+  }
+  if (listState.offset > 0) {
+    params.set("offset", String(listState.offset));
+  }
+  const query = params.toString();
+  return "/exemplos" + (query ? "?" + query : "") + (hash ? "#" + hash : "");
+}
+
+function detailUrl(exampleId, listState) {
+  const params = buildListUrl(listState).split("#")[0].split("?")[1] || "";
+  return "/exemplos/" + encodeURIComponent(exampleId) + (params ? "?" + params : "");
+}
+
+async function fetchExampleList(listState) {
+  const params = buildApiListParams(listState);
+  return fetchJson("/api/examples?" + params.toString());
+}
+
+function ensureExampleReference(force) {
+  if (!force && examplesState.reference) {
+    return Promise.resolve(examplesState.reference);
+  }
+  if (!force && examplesState.referencePromise) {
+    return examplesState.referencePromise;
+  }
+  examplesState.referenceError = null;
+  const params = new URLSearchParams();
+  params.set("limit", String(REFERENCE_LIMIT));
+  params.set("sort", "example_id");
+  params.set("order", "asc");
+  examplesState.referencePromise = fetchJson("/api/examples?" + params.toString())
+    .then((payload) => {
+      examplesState.reference = {
+        items: payload.data.items || [],
+        total: Number(payload.data.total) || 0
+      };
+      examplesState.referenceTotal = examplesState.reference.total;
+      examplesState.referencePromise = null;
+      return examplesState.reference;
+    })
+    .catch((error) => {
+      examplesState.referencePromise = null;
+      examplesState.referenceError = error;
+      throw error;
+    });
+  return examplesState.referencePromise;
+}
+
+function resetExampleReference() {
+  examplesState.reference = null;
+  examplesState.referencePromise = null;
+  examplesState.referenceError = null;
+  examplesState.referenceTotal = 0;
+}
+
+function eligibilityReasonsOf(eligibility) {
+  const reasons = [];
+  const training = (eligibility && eligibility.training) || {};
+  [training.experimental_1a, training.validated].forEach((block) => {
+    if (block && Array.isArray(block.reasons)) {
+      block.reasons.forEach((reason) => reasons.push(reason));
+    }
+  });
+  const publication = eligibility && eligibility.publication;
+  if (publication && Array.isArray(publication.reasons)) {
+    publication.reasons.forEach((reason) => reasons.push(reason));
+  }
+  return reasons;
+}
+
+function buildFilterDefinitions(items) {
+  const dimensionLabels = {};
+  const values = {
+    category: [],
+    competency_area: [],
+    automated_status: [],
+    human_status: [],
+    editorial: [],
+    rights_status: [],
+    split: [],
+    example_status: [],
+    publication_decision: [],
+    eligibility_reason: [],
+    source: []
+  };
+
+  items.forEach((item) => {
+    values.category.push(item.category);
+    values.competency_area.push(item.competency_area);
+    const dimensions = item.dimensions || {};
+    Object.keys(dimensions).forEach((key) => {
+      const block = dimensions[key] || {};
+      dimensionLabels[key] = block.label || humanize(key);
+      values.automated_status.push(block.automated);
+      values.human_status.push(block.human);
+    });
+    values.editorial.push(item.editorial_review && item.editorial_review.human_review);
+    values.rights_status.push(item.rights && item.rights.status);
+    const classification = item.classification || {};
+    values.split.push(classification.split);
+    values.example_status.push(classification.example_status);
+    values.publication_decision.push(classification.publication_decision);
+    eligibilityReasonsOf(item.eligibility).forEach((reason) => values.eligibility_reason.push(reason));
+    (item.source_ids || []).forEach((source) => values.source.push(source));
+  });
+
+  return [
+    { key: "category", label: "Categoria", values: sortedValues(values.category, categoryLabel), labeler: categoryLabel },
+    { key: "competency_area", label: "Área de competência", values: sortedValues(values.competency_area), labeler: humanize },
+    { key: "dimension", label: "Dimensão", values: sortedValues(Object.keys(dimensionLabels), (key) => dimensionLabels[key]), labeler: (key) => dimensionLabels[key] || humanize(key) },
+    { key: "automated_status", label: "Avaliação automatizada", values: sortedValues(values.automated_status, (key) => AUTOMATED_SHORT_LABELS[key] || humanize(key)), labeler: (key) => AUTOMATED_SHORT_LABELS[key] || humanize(key) },
+    { key: "human_status", label: "Revisão humana dimensional", values: sortedValues(values.human_status, (key) => HUMAN_SHORT_LABELS[key] || humanize(key)), labeler: (key) => HUMAN_SHORT_LABELS[key] || humanize(key) },
+    { key: "editorial", label: "Estado editorial", values: sortedValues(values.editorial, (key) => EDITORIAL_FULL_LABELS[key] || humanize(key)), labeler: (key) => EDITORIAL_FULL_LABELS[key] || humanize(key) },
+    { key: "rights_status", label: "Direitos", values: sortedValues(values.rights_status, rightsStatusLabel), labeler: rightsStatusLabel },
+    { key: "split", label: "Split", values: sortedValues(values.split, splitLabel), labeler: splitLabel },
+    { key: "example_status", label: "Estado do exemplo", values: sortedValues(values.example_status, exampleStatusLabel), labeler: exampleStatusLabel },
+    { key: "publication_decision", label: "Decisão de publicação", values: sortedValues(values.publication_decision, publicationDecisionLabel), labeler: publicationDecisionLabel },
+    { key: "eligibility_reason", label: "Motivo de inelegibilidade", values: sortedValues(values.eligibility_reason, reasonLabel), labeler: reasonLabel },
+    { key: "source", label: "Fonte", values: sortedValues(values.source, (value) => String(value)), labeler: (value) => String(value) }
+  ];
+}
+
+function updateFilterCount(listState) {
+  let count = listState.q ? 1 : 0;
+  Object.keys(listState.filters).forEach((key) => {
+    if (listState.filters[key]) {
+      count += 1;
+    }
+  });
+  setText(els.examples.filterCount, count ? count + " ativo(s)" : "0 ativos");
+}
+
+function renderFilterFields(listState) {
+  if (!els.examples.filters) {
+    return;
+  }
+  const items =
+    (examplesState.reference && examplesState.reference.items) ||
+    examplesState.items ||
+    [];
+  const definitions = buildFilterDefinitions(items);
+  clearNode(els.examples.filters);
+
+  if (!definitions.length) {
+    els.examples.filters.appendChild(
+      createElement("p", {
+        className: "empty-state",
+        text: "Opções de filtro indisponíveis enquanto a lista não for carregada."
+      })
+    );
+    return;
+  }
+
+  definitions.forEach((definition) => {
+    const field = createElement("label", {
+      className: "field",
+      attrs: { for: "filter-" + definition.key }
+    });
+    field.appendChild(createElement("span", { className: "field-label", text: definition.label }));
+    const select = createElement("select", {
+      attrs: { id: "filter-" + definition.key, name: definition.key }
+    });
+    select.appendChild(createElement("option", { text: "Todos", attrs: { value: "" } }));
+    const options = definition.values.slice();
+    const current = listState.filters[definition.key];
+    if (current && options.indexOf(current) === -1) {
+      options.push(current);
+    }
+    options.forEach((value) => {
+      select.appendChild(
+        createElement("option", {
+          text: definition.labeler(value),
+          attrs: { value: String(value) }
+        })
+      );
+    });
+    select.value = current || "";
+    select.addEventListener("change", () => {
+      const next = currentFormListState();
+      next.offset = 0;
+      navigateListState(next);
+    });
+    field.appendChild(select);
+    els.examples.filters.appendChild(field);
+  });
+}
+
+function currentFormListState() {
+  const base = examplesState.listState || readListState(state.route.params);
+  const next = {
+    q: els.examples.search ? els.examples.search.value.trim() : base.q,
+    filters: Object.assign({}, base.filters),
+    sort: els.examples.sort ? normalizeSortField(els.examples.sort.value) : base.sort,
+    order: els.examples.order && els.examples.order.value === "desc" ? "desc" : "asc",
+    limit: els.examples.pageSize ? normalizePageSize(els.examples.pageSize.value) : base.limit,
+    offset: base.offset
+  };
+  LIST_FILTER_KEYS.forEach((key) => {
+    if (key === "q") {
+      return;
+    }
+    const field = document.getElementById("filter-" + key);
+    if (!field) {
+      return;
+    }
+    if (field.value) {
+      next.filters[key] = field.value;
+    } else {
+      delete next.filters[key];
+    }
+  });
+  return next;
+}
+
+function navigateListState(listState) {
+  history.pushState({}, "", buildListUrl(listState));
+  renderRoute({ scroll: false });
+}
+
+function applyListFilters(resetOffset) {
+  const next = currentFormListState();
+  if (resetOffset !== false) {
+    next.offset = 0;
+  }
+  navigateListState(next);
+}
+
+function setExamplesLoading(isLoading) {
+  examplesState.loading = Boolean(isLoading);
+  if (els.views.examples) {
+    els.views.examples.setAttribute("aria-busy", isLoading ? "true" : "false");
+  }
+  if (els.examples.apply) {
+    els.examples.apply.disabled = Boolean(isLoading);
+  }
+  const searchButton = document.getElementById("examples-search-button");
+  if (searchButton) {
+    searchButton.disabled = Boolean(isLoading);
+  }
+  if (isLoading) {
+    setStatusMessage(els.examples.status, {
+      tone: "info",
+      title: "Carregando exemplos",
+      message: "Consultando o snapshot em memória."
+    });
+  }
+}
+
+function syncListControls(listState) {
+  if (els.examples.search) {
+    els.examples.search.value = listState.q;
+  }
+  if (els.examples.sort) {
+    els.examples.sort.value = normalizeSortField(listState.sort);
+  }
+  if (els.examples.order) {
+    els.examples.order.value = listState.order;
+  }
+  if (els.examples.pageSize) {
+    els.examples.pageSize.value = String(listState.limit);
+  }
+  renderFilterFields(listState);
+  updateFilterCount(listState);
+}
+
+function renderListError(error, listState) {
+  examplesState.items = [];
+  examplesState.total = 0;
+  if (els.examples.tbody) {
+    clearNode(els.examples.tbody);
+  }
+  if (els.examples.pagination) {
+    clearNode(els.examples.pagination);
+  }
+  setText(els.examples.count, "Consulta não concluída");
+  setText(els.examples.pageLabel, "");
+  setText(
+    els.examples.stamp,
+    error && error.status === 400 ? "Filtros recusados pela API" : "Falha ao consultar exemplos"
+  );
+  const isQueryError = error && error.status === 400;
+  setStatusMessage(els.examples.status, {
+    tone: "danger",
+    title: isQueryError ? "A API recusou a consulta" : "Não foi possível consultar os exemplos",
+    message: error && error.message ? error.message : "Falha inesperada na consulta.",
+    action: {
+      label: "Tentar novamente",
+      onClick: () => loadExamplesView()
+    }
+  });
+  updateFilterCount(listState);
+}
+
+function dimensionCounts(dimensions, field) {
+  const counts = {};
+  Object.keys(dimensions || {}).forEach((key) => {
+    const block = dimensions[key] || {};
+    const value = block[field];
+    if (value) {
+      counts[value] = (counts[value] || 0) + 1;
+    }
+  });
+  return counts;
+}
+
+function appendStatusCountBadges(container, counts, order, labels, toneFunction) {
+  let rendered = 0;
+  order.forEach((key) => {
+    const value = Number(counts[key]) || 0;
+    if (!value) {
+      return;
+    }
+    rendered += 1;
+    container.appendChild(
+      smallBadge(
+        (labels[key] || humanize(key)) + " " + formatNumber(value),
+        toneFunction(key)
+      )
+    );
+  });
+  Object.keys(counts).forEach((key) => {
+    if (order.indexOf(key) !== -1) {
+      return;
+    }
+    const value = Number(counts[key]) || 0;
+    if (!value) {
+      return;
+    }
+    rendered += 1;
+    container.appendChild(smallBadge((labels[key] || humanize(key)) + " " + formatNumber(value), toneFunction(key)));
+  });
+  if (!rendered) {
+    container.appendChild(createElement("span", { className: "empty-state", text: "Sem dados" }));
+  }
+}
+
+function contentIndicator(item) {
+  const status =
+    (item.content && item.content.status) ||
+    (item.integrity && item.integrity.content && item.integrity.content.status);
+  return createElement("span", {
+    className: "status-dot status-dot--" + contentTone(status),
+    attrs: {
+      role: "img",
+      "aria-label": contentLabel(status),
+      title: contentLabel(status)
+    }
+  });
+}
+
+function appendEligibilityBadges(container, item) {
+  const eligibility = item.eligibility || {};
+  const training = eligibility.training || {};
+  const blocks = [
+    { label: "1A", block: training.experimental_1a },
+    { label: "Validado", block: training.validated },
+    { label: "Publicação", block: eligibility.publication }
+  ];
+  let rendered = 0;
+  blocks.forEach((entry) => {
+    if (!entry.block || entry.block.status === undefined) {
+      return;
+    }
+    rendered += 1;
+    const line = createElement("span", { className: "badge-line" });
+    line.appendChild(createElement("span", { className: "badge-line-label", text: entry.label }));
+    const node = eligibilityBadge(entry.block.status);
+    const reasons = (entry.block.reasons || []).map(reasonLabel);
+    if (reasons.length) {
+      node.title = reasons.join("; ");
+    }
+    line.appendChild(node);
+    container.appendChild(line);
+  });
+  if (!rendered) {
+    container.appendChild(createElement("span", { className: "empty-state", text: "Sem dados" }));
+  }
+}
+
+function renderExampleIndicators() {
+  if (!els.examples.indicators) {
+    return;
+  }
+  clearNode(els.examples.indicators);
+  const reference = examplesState.reference;
+  const items = (reference && reference.items) || [];
+  const total = examplesState.referenceTotal || (reference && reference.total) || 0;
+
+  const needsHuman = items.filter((item) =>
+    Object.keys(item.dimensions || {}).some((key) => (item.dimensions[key] || {}).effective === "needs_human")
+  ).length;
+  const automatedFlags = items.filter((item) =>
+    Object.keys(item.dimensions || {}).some((key) => (item.dimensions[key] || {}).automated === "flag")
+  ).length;
+  const rightsPending = items.filter((item) => {
+    const status = String((item.rights && item.rights.status) || "").toLowerCase();
+    const license = String((item.rights && item.rights.license_status) || "").toLowerCase();
+    return status.indexOf("pending") !== -1 || license.indexOf("pending") !== -1 || license.indexOf("not_declared") !== -1;
+  }).length;
+
+  const metrics = [
+    {
+      label: "Total de exemplos",
+      value: total,
+      note: "Informado pela API"
+    },
+    {
+      label: "Exemplos com needs_human",
+      value: needsHuman,
+      note: "Ao menos uma dimensão efetiva"
+    },
+    {
+      label: "Exemplos com flags automatizadas",
+      value: automatedFlags,
+      note: "Ao menos uma dimensão sinalizada"
+    },
+    {
+      label: "Direitos com pendência",
+      value: rightsPending,
+      note: "Status de direitos ou licença pendente"
+    }
+  ];
+
+  metrics.forEach((metric) => {
+    const card = createElement("div", { className: "metric" });
+    card.appendChild(createElement("span", { className: "metric-label", text: metric.label }));
+    card.appendChild(
+      createElement("strong", {
+        className: "metric-value",
+        text: reference ? formatNumber(metric.value) : "—"
+      })
+    );
+    card.appendChild(createElement("span", { className: "metric-note", text: metric.note }));
+    els.examples.indicators.appendChild(card);
+  });
+
+  let note =
+    "Indicadores calculados sobre " +
+    formatNumber(items.length) +
+    " prévia(s) retornada(s) por /api/examples; nenhum texto integral é carregado.";
+  if (total > items.length) {
+    note +=
+      " A API informa " +
+      formatNumber(total) +
+      " exemplos, mas as opções e os indicadores usam a amostra carregada.";
+  }
+  if (examplesState.referenceError) {
+    note =
+      "Não foi possível carregar o panorama do conjunto: " +
+      (examplesState.referenceError.message || "falha na consulta") +
+      ". A lista abaixo continua disponível.";
+  }
+  setText(els.examples.indicatorsNote, note);
+}
+
+function appendCountCell(container, counts, order, labels, toneFunction) {
+  appendStatusCountBadges(container, counts, order, labels, toneFunction);
+}
+
+function renderExamplesTable(listState) {
+  const tbody = els.examples.tbody;
+  clearNode(tbody);
+  const items = examplesState.items || [];
+
+  if (!items.length) {
+    const row = createElement("tr");
+    const cell = createElement("td", {
+      className: "table-empty",
+      attrs: { colspan: "8" }
+    });
+    const empty = createElement("div", { className: "empty-state-block" });
+    empty.appendChild(
+      createElement("p", {
+        text:
+          examplesState.total === 0
+            ? "Nenhum exemplo corresponde à busca e aos filtros atuais."
+            : "Nenhum exemplo retornado nesta página."
+      })
+    );
+    empty.appendChild(
+      actionButton("Limpar busca e filtros", () => {
+        if (els.examples.search) {
+          els.examples.search.value = "";
+        }
+        const next = { q: "", filters: {}, sort: listState.sort, order: listState.order, limit: listState.limit, offset: 0 };
+        navigateListState(next);
+      })
+    );
+    cell.appendChild(empty);
+    row.appendChild(cell);
+    tbody.appendChild(row);
+    return;
+  }
+
+  items.forEach((item) => {
+    const row = createElement("tr", {
+      className: "example-row",
+      attrs: {
+        tabindex: "0",
+        id: "exemplo-" + item.example_id,
+        "aria-label": "Abrir a ficha do exemplo " + item.example_id
+      }
+    });
+    const href = detailUrl(item.example_id, listState);
+    row.setAttribute("data-href", href);
+    row.addEventListener("click", (event) => {
+      if (event.target && typeof event.target.closest === "function" && event.target.closest("a")) {
+        return;
+      }
+      navigateTo(href);
+    });
+    row.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        navigateTo(href);
+      }
+    });
+
+    const idCell = createElement("td", { className: "cell-id" });
+    const idWrap = createElement("div", { className: "cell-id-row" });
+    idWrap.appendChild(contentIndicator(item));
+    idWrap.appendChild(
+      createElement("a", {
+        className: "row-link",
+        text: item.example_id,
+        attrs: { href, "data-internal": "" }
+      })
+    );
+    idCell.appendChild(idWrap);
+    row.appendChild(idCell);
+
+    const categoryCell = createElement("td", { className: "cell-clip" });
+    categoryCell.appendChild(createElement("span", { text: categoryLabel(item.category) }));
+    row.appendChild(categoryCell);
+
+    row.appendChild(createElement("td", { className: "cell-clip", text: item.competency_area || "—" }));
+
+    const questionCell = createElement("td", { className: "cell-question" });
+    questionCell.appendChild(
+      createElement("p", {
+        className: "question-preview",
+        text: item.question_preview || "Prévia indisponível."
+      })
+    );
+    row.appendChild(questionCell);
+
+    const automatedCell = createElement("td");
+    appendCountCell(
+      automatedCell,
+      dimensionCounts(item.dimensions, "automated"),
+      ["pass", "flag", "not_applicable"],
+      AUTOMATED_SHORT_LABELS,
+      automatedTone
+    );
+    row.appendChild(automatedCell);
+
+    const humanCell = createElement("td");
+    appendCountCell(
+      humanCell,
+      dimensionCounts(item.dimensions, "human"),
+      ["pending", "approved", "corrected", "rejected", "not_applicable", "stale"],
+      HUMAN_SHORT_LABELS,
+      humanTone
+    );
+    row.appendChild(humanCell);
+
+    const editorialCell = createElement("td");
+    editorialCell.appendChild(
+      editorialBadge(item.editorial_review && item.editorial_review.human_review)
+    );
+    row.appendChild(editorialCell);
+
+    const eligibilityCell = createElement("td", { className: "cell-eligibility" });
+    appendEligibilityBadges(eligibilityCell, item);
+    row.appendChild(eligibilityCell);
+
+    tbody.appendChild(row);
+  });
+}
+
+function updateListChrome(listState) {
+  const total = Number(examplesState.total) || 0;
+  const items = examplesState.items || [];
+  const start = items.length ? listState.offset + 1 : 0;
+  const end = listState.offset + items.length;
+  if (total) {
+    setText(
+      els.examples.count,
+      "Mostrando " +
+        formatNumber(start) +
+        "–" +
+        formatNumber(end) +
+        " de " +
+        formatNumber(total) +
+        (total === 1 ? " exemplo" : " exemplos")
+    );
+  } else {
+    setText(els.examples.count, "Nenhum exemplo encontrado");
+  }
+  const totalPages = total ? Math.ceil(total / listState.limit) : 0;
+  const currentPage = totalPages ? Math.floor(listState.offset / listState.limit) + 1 : 0;
+  setText(
+    els.examples.pageLabel,
+    totalPages ? "Página " + formatNumber(currentPage) + " de " + formatNumber(totalPages) : ""
+  );
+  const snapshot = examplesState.snapshotId || (state.data && state.data.health && state.data.health.snapshot_id);
+  setText(
+    els.examples.stamp,
+    snapshot
+      ? "Snapshot #" + snapshot + " · " + formatNumber(total) + (total === 1 ? " exemplo" : " exemplos")
+      : formatNumber(total) + (total === 1 ? " exemplo" : " exemplos")
+  );
+  updateFilterCount(listState);
+
+  const headerMap = {
+    example_id: "th-id",
+    category: "th-category",
+    competency_area: "th-area",
+    editorial: "th-editorial"
+  };
+  Object.keys(headerMap).forEach((field) => {
+    const cell = document.getElementById(headerMap[field]);
+    if (!cell) {
+      return;
+    }
+    if (listState.sort === field) {
+      cell.setAttribute("aria-sort", listState.order === "desc" ? "descending" : "ascending");
+    } else {
+      cell.setAttribute("aria-sort", "none");
+    }
+    const button = cell.querySelector(".sort-button");
+    if (button) {
+      button.classList.toggle("sort-button--active", listState.sort === field);
+      button.title =
+        listState.sort === field
+          ? "Ordenação atual; clique para inverter"
+          : "Ordenar por " + button.textContent;
+    }
+  });
+}
+
+function renderPagination(listState) {
+  const container = els.examples.pagination;
+  clearNode(container);
+  const total = Number(examplesState.total) || 0;
+  if (!total) {
+    return;
+  }
+  const totalPages = Math.ceil(total / listState.limit);
+  const currentPage = Math.floor(listState.offset / listState.limit) + 1;
+  if (totalPages <= 1) {
+    container.appendChild(createElement("span", { className: "pagination-info", text: "Página única" }));
+    return;
+  }
+
+  const previous = createElement("button", {
+    className: "button button--small button--quiet",
+    text: "← Anterior",
+    attrs: { type: "button" }
+  });
+  previous.disabled = currentPage <= 1;
+  previous.addEventListener("click", () => {
+    navigateListState(Object.assign({}, listState, { offset: Math.max(0, listState.offset - listState.limit) }));
+  });
+  container.appendChild(previous);
+
+  const pages = [];
+  if (totalPages <= 7) {
+    for (let page = 1; page <= totalPages; page += 1) {
+      pages.push(page);
+    }
+  } else {
+    pages.push(1);
+    if (currentPage > 4) {
+      pages.push("…");
+    }
+    const from = Math.max(2, currentPage - 1);
+    const to = Math.min(totalPages - 1, currentPage + 1);
+    for (let page = from; page <= to; page += 1) {
+      pages.push(page);
+    }
+    if (currentPage < totalPages - 3) {
+      pages.push("…");
+    }
+    pages.push(totalPages);
+  }
+
+  pages.forEach((page) => {
+    if (page === "…") {
+      container.appendChild(createElement("span", { className: "pagination-ellipsis", text: "…" }));
+      return;
+    }
+    const button = createElement("button", {
+      className:
+        "button button--small " +
+        (page === currentPage ? "button--primary pagination-current" : "button--quiet"),
+      text: String(page),
+      attrs: { type: "button", "aria-label": "Página " + page }
+    });
+    if (page === currentPage) {
+      button.setAttribute("aria-current", "page");
+    }
+    button.addEventListener("click", () => {
+      navigateListState(Object.assign({}, listState, { offset: (page - 1) * listState.limit }));
+    });
+    container.appendChild(button);
+  });
+
+  const next = createElement("button", {
+    className: "button button--small button--quiet",
+    text: "Próxima →",
+    attrs: { type: "button" }
+  });
+  next.disabled = currentPage >= totalPages;
+  next.addEventListener("click", () => {
+    navigateListState(Object.assign({}, listState, { offset: listState.offset + listState.limit }));
+  });
+  container.appendChild(next);
+}
+
+function focusListHash() {
+  let hash = "";
+  try {
+    hash = window.location.hash ? decodeURIComponent(window.location.hash.slice(1)) : "";
+  } catch (error) {
+    hash = "";
+  }
+  if (!hash) {
+    return;
+  }
+  const row = document.getElementById(hash);
+  if (!row) {
+    return;
+  }
+  row.classList.add("example-row--highlight");
+  try {
+    row.focus({ preventScroll: true });
+    row.scrollIntoView({ block: "center" });
+  } catch (error) {
+    // Navegadores sem opções de foco mantêm o comportamento padrão.
+  }
+}
+
+async function loadExamplesView() {
+  const listState = readListState(state.route.params);
+  examplesState.listState = listState;
+  syncListControls(listState);
+  const requestId = examplesState.requestId + 1;
+  examplesState.requestId = requestId;
+  setExamplesLoading(true);
+
+  const referencePromise = ensureExampleReference(false);
+  const listPromise = fetchExampleList(listState);
+  const results = await Promise.allSettled([referencePromise, listPromise]);
+  if (requestId !== examplesState.requestId) {
+    return;
+  }
+  setExamplesLoading(false);
+
+  const referenceResult = results[0];
+  if (referenceResult.status === "rejected") {
+    examplesState.referenceError = referenceResult.reason;
+  }
+  renderFilterFields(listState);
+  renderExampleIndicators();
+
+  const listResult = results[1];
+  if (listResult.status === "rejected") {
+    examplesState.error = listResult.reason;
+    renderListError(listResult.reason, listState);
+    return;
+  }
+
+  examplesState.error = null;
+  examplesState.items = listResult.value.data.items || [];
+  examplesState.total = Number(listResult.value.data.total) || 0;
+  examplesState.snapshotId =
+    (listResult.value.meta && listResult.value.meta.snapshot_id) || examplesState.snapshotId;
+  if (referenceResult.status === "rejected") {
+    renderFilterFields(listState);
+  }
+  clearStatusMessage(els.examples.status);
+  renderExamplesTable(listState);
+  renderPagination(listState);
+  updateListChrome(listState);
+  focusListHash();
+}
+
+/* --------------------------------------------------------------- ficha */
+
+function createRecordSection(kicker, title, note) {
+  const section = createElement("section", { className: "record-section" });
+  const head = createElement("div", { className: "section-head" });
+  const heading = createElement("div");
+  if (kicker) {
+    heading.appendChild(createElement("p", { className: "section-kicker", text: kicker }));
+  }
+  heading.appendChild(createElement("h3", { text: title }));
+  head.appendChild(heading);
+  if (note) {
+    head.appendChild(createElement("p", { className: "section-note", text: note }));
+  }
+  section.appendChild(head);
+  return section;
+}
+
+function appendAlert(container, tone, title, message, details) {
+  const alert = createElement("div", { className: "alert alert--" + (tone || "warning") });
+  alert.appendChild(createElement("p", { className: "alert-title", text: title }));
+  if (message) {
+    alert.appendChild(createElement("p", { className: "alert-message", text: message }));
+  }
+  if (Array.isArray(details) && details.length) {
+    const list = createElement("ul", { className: "file-list" });
+    details.forEach((detail) => list.appendChild(createElement("li", { text: detail })));
+    alert.appendChild(list);
+  }
+  container.appendChild(alert);
+}
+
+function renderRecordHeader(data) {
+  const metadata = data.metadata || {};
+  const classification = data.classification || {};
+  const integrity = data.integrity || {};
+  const content = integrity.content || data.content || {};
+  const header = createElement("header", { className: "record-header" });
+
+  const main = createElement("div", { className: "record-head-main" });
+  main.appendChild(createElement("p", { className: "eyebrow", text: "Exemplo" }));
+  const titleRow = createElement("div", { className: "record-title-row" });
+  titleRow.appendChild(
+    createElement("h2", { className: "record-title", text: data.example_id || "Exemplo" })
+  );
+  titleRow.appendChild(contentBadge(content.status));
+  main.appendChild(titleRow);
+  main.appendChild(
+    createElement("p", {
+      className: "record-subtitle",
+      text:
+        categoryLabel(metadata.category) +
+        (metadata.competency_area ? " · " + metadata.competency_area : "")
+    })
+  );
+
+  const badges = createElement("div", { className: "record-badge-row" });
+  badges.appendChild(
+    editorialBadge((data.editorial_review && data.editorial_review.human_review) || null)
+  );
+  if (classification.split) {
+    badges.appendChild(smallBadge("Split: " + splitLabel(classification.split), "unverified"));
+  }
+  if (classification.example_status) {
+    badges.appendChild(smallBadge("Exemplo: " + exampleStatusLabel(classification.example_status), "unverified"));
+  }
+  main.appendChild(badges);
+
+  const statusGrid = createElement("div", { className: "record-status-grid" });
+  const editorialItem = createElement("div");
+  editorialItem.appendChild(createElement("span", { className: "metric-label", text: "Situação editorial" }));
+  editorialItem.appendChild(
+    editorialBadge((data.editorial_review && data.editorial_review.human_review) || null)
+  );
+  statusGrid.appendChild(editorialItem);
+
+  const contentItem = createElement("div");
+  contentItem.appendChild(
+    createElement("span", { className: "metric-label", text: "Correspondência do conteúdo" })
+  );
+  contentItem.appendChild(contentBadge(content.status));
+  statusGrid.appendChild(contentItem);
+
+  const publicationItem = createElement("div");
+  publicationItem.appendChild(
+    createElement("span", { className: "metric-label", text: "Decisão de publicação" })
+  );
+  publicationItem.appendChild(
+    smallBadge(
+      classification.publication_decision ? publicationDecisionLabel(classification.publication_decision) : "—",
+      "unverified"
+    )
+  );
+  statusGrid.appendChild(publicationItem);
+  main.appendChild(statusGrid);
+
+  header.appendChild(main);
+  return header;
+}
+
+function appendDetailAlerts(container, data) {
+  const integrity = data.integrity || {};
+  const content = integrity.content || data.content || {};
+  const blockHashes = integrity.block_hashes || {};
+  const effective = integrity.effective || {};
+  const blockDivergent = blockHashes.divergent_dimensions || [];
+  const effectiveDivergent = effective.divergent_dimensions || [];
+
+  if (content.status === "divergent") {
+    appendAlert(
+      container,
+      "danger",
+      "Divergência no hash do conteúdo",
+      "O texto desta ficha não corresponde ao conteúdo avaliado. Nenhuma correspondência confirmada é apresentada para este registro. A inspeção permanece disponível para diagnóstico.",
+      content.reasons || []
+    );
+  } else if (content.status === "unavailable") {
+    appendAlert(
+      container,
+      "warning",
+      "Correspondência não confirmada",
+      "O conteúdo não está disponível para confirmação técnica. O texto exibido, quando existir, não deve ser tratado como correspondência confirmada.",
+      content.reasons || []
+    );
+  }
+
+  if (blockDivergent.length) {
+    appendAlert(
+      container,
+      "warning",
+      "Divergência em dimensões específicas",
+      "Os hashes dimensionais divergem apenas nas dimensões listadas. As demais dimensões continuam visíveis e não há aprovação global do registro.",
+      blockDivergent.map((dimension) => dimensionLabelOf(data, dimension))
+    );
+  }
+  if (effectiveDivergent.length) {
+    appendAlert(
+      container,
+      "warning",
+      "Estado efetivo divergente em dimensões específicas",
+      "O estado efetivo armazenado diverge do recálculo oficial apenas nas dimensões listadas.",
+      effectiveDivergent.map((dimension) => dimensionLabelOf(data, dimension))
+    );
+  }
+}
+
+function dimensionLabelOf(data, dimension) {
+  const dimensions = (data.review && data.review.dimensions) || {};
+  return (dimensions[dimension] && dimensions[dimension].label) || humanize(dimension);
+}
+
+function appendMessageBlock(container, title, kind, messages, emptyText) {
+  const block = createElement("article", { className: "qa-block qa-block--" + kind });
+  const head = createElement("div", { className: "qa-head" });
+  head.appendChild(createElement("h4", { text: title }));
+  head.appendChild(
+    createElement("span", {
+      className: "qa-count",
+      text: messages.length ? messages.length + " mensagem(ns)" : "Sem mensagens"
+    })
+  );
+  block.appendChild(head);
+
+  if (!messages.length) {
+    block.appendChild(createElement("p", { className: "empty-state", text: emptyText }));
+    return block;
+  }
+
+  messages.forEach((message, index) => {
+    const messageBlock = createElement("div", { className: "message-block" });
+    const meta = createElement("div", { className: "message-meta" });
+    meta.appendChild(
+      createElement("span", {
+        className: "message-role",
+        text: messageRoleLabel(message.role)
+      })
+    );
+    meta.appendChild(
+      createElement("span", { className: "message-order", text: "Mensagem " + (index + 1) })
+    );
+    messageBlock.appendChild(meta);
+    const content =
+      typeof message.content === "string"
+        ? message.content
+        : message.content === undefined || message.content === null
+          ? "Conteúdo não disponível."
+          : String(message.content);
+    messageBlock.appendChild(createElement("div", { className: "qa-text", text: content }));
+    block.appendChild(messageBlock);
+  });
+  return block;
+}
+
+function renderQuestionAnswerSection(data) {
+  const section = createRecordSection(
+    "Área A",
+    "Pergunta e resposta",
+    "Conteúdo integral preservado na ordem e nos papéis retornados pela API."
+  );
+  const grid = createElement("div", { className: "qa-grid" });
+  grid.appendChild(
+    appendMessageBlock(grid, "Pergunta", "question", messagesOf(data.prompt), "Pergunta não disponível neste registro.")
+  );
+  grid.appendChild(
+    appendMessageBlock(grid, "Resposta", "answer", messagesOf(data.completion), "Resposta não disponível neste registro.")
+  );
+  section.appendChild(grid);
+  return section;
+}
+
+function renderMetadataSection(data) {
+  const metadata = data.metadata || {};
+  const classification = data.classification || {};
+  const section = createRecordSection(
+    "Área B",
+    "Metadados do registro",
+    "Somente campos presentes no registro são exibidos."
+  );
+  const card = createElement("div", { className: "record-card" });
+  const list = createElement("dl", { className: "definition-list" });
+
+  appendDefinition(list, "Categoria", metadata.category ? categoryLabel(metadata.category) : null);
+  appendDefinition(list, "Área de competência", metadata.competency_area);
+  appendDefinition(list, "Competência", metadata.competency);
+
+  if (Array.isArray(metadata.source_ids) && metadata.source_ids.length) {
+    const row = createElement("div", { className: "definition-row" });
+    row.appendChild(createElement("dt", { text: "IDs das fontes" }));
+    const detail = createElement("dd");
+    const chipList = createElement("ul", { className: "inline-list" });
+    metadata.source_ids.forEach((sourceId) => {
+      chipList.appendChild(createElement("li", { text: sourceId }));
+    });
+    detail.appendChild(chipList);
+    row.appendChild(detail);
+    list.appendChild(row);
+  }
+  appendDefinition(list, "Páginas das fontes", metadata.source_pages, { mono: true });
+  appendDefinition(list, "Autoridade da fonte", metadata.source_authority ? sourceAuthorityLabel(metadata.source_authority) : null);
+  appendDefinition(list, "Split", classification.split ? splitLabel(classification.split) : null);
+  appendDefinition(list, "Estado do exemplo", classification.example_status ? exampleStatusLabel(classification.example_status) : null);
+  appendDefinition(
+    list,
+    "Decisão de publicação",
+    classification.publication_decision ? publicationDecisionLabel(classification.publication_decision) : null
+  );
+  appendDefinition(list, "Data de criação", metadata.creation_date);
+  appendDefinition(list, "Método de produção", metadata.production_method ? productionMethodLabel(metadata.production_method) : null);
+  appendDefinition(list, "Versão do prompt do sistema", metadata.system_prompt_version, { mono: true });
+  appendDefinition(list, "Hash do prompt do sistema", metadata.system_prompt_sha256, { mono: true });
+  appendDefinition(list, "Modelo teacher", metadata.teacher_model);
+  appendDefinition(list, "Provedor teacher", metadata.teacher_provider);
+  appendDefinition(list, "Versão do prompt teacher", metadata.teacher_prompt_version, { mono: true });
+
+  if (!list.children.length) {
+    card.appendChild(createElement("p", { className: "empty-state", text: "Nenhum metadado adicional presente no registro." }));
+  } else {
+    card.appendChild(list);
+  }
+  section.appendChild(card);
+  return section;
+}
+
+function appendReviewDefinition(list, label, value, options) {
+  appendDefinition(list, label, value, options);
+}
+
+function renderDimensionsSection(data) {
+  const section = createRecordSection(
+    "Área C",
+    "Seis dimensões",
+    "Avaliação automatizada, revisão humana e estado efetivo ficam visivelmente separados."
+  );
+  const dimensions = (data.review && data.review.dimensions) || {};
+  const integrity = data.integrity || {};
+  const blockDivergent = (integrity.block_hashes && integrity.block_hashes.divergent_dimensions) || [];
+  const list = createElement("div", { className: "dimension-detail-list" });
+  const keys = Object.keys(dimensions);
+
+  if (!keys.length) {
+    section.appendChild(createElement("p", { className: "empty-state", text: "Nenhuma dimensão retornada para este exemplo." }));
+    return section;
+  }
+
+  keys.forEach((key) => {
+    const dimension = dimensions[key] || {};
+    const automated = dimension.automated || {};
+    const human = dimension.human || {};
+    const divergent = blockDivergent.indexOf(key) !== -1;
+    const panel = createElement("details", {
+      className: "dimension-panel" + (divergent ? " dimension-panel--divergent" : "")
+    });
+    const summary = createElement("summary", { className: "dimension-summary" });
+    summary.appendChild(
+      createElement("span", {
+        className: "dimension-title",
+        text: dimension.label || humanize(key)
+      })
+    );
+    const summaryBadges = createElement("span", { className: "dimension-summary-badges" });
+    summaryBadges.appendChild(automatedBadge(automated.status));
+    summaryBadges.appendChild(humanBadge(human.status));
+    summaryBadges.appendChild(effectiveBadge(dimension.effective));
+    if (divergent) {
+      summaryBadges.appendChild(smallBadge("Divergência", "danger"));
+    }
+    summary.appendChild(summaryBadges);
+    panel.appendChild(summary);
+
+    const body = createElement("div", { className: "dimension-body" });
+    if (divergent) {
+      body.appendChild(
+        createElement("p", {
+          className: "dimension-warning",
+          text: "O hash deste bloco divergiu. A dimensão permanece visível, mas não deve ser tratada como correspondência confirmada."
+        })
+      );
+    }
+
+    const columns = createElement("div", { className: "dimension-columns" });
+
+    const automatedColumn = createElement("div", {
+      className: "dimension-column dimension-column--automated"
+    });
+    automatedColumn.appendChild(createElement("h5", { text: "Avaliação automatizada" }));
+    automatedColumn.appendChild(automatedBadge(automated.status));
+    const automatedList = createElement("dl", { className: "definition-list" });
+    appendReviewDefinition(automatedList, "Ferramenta", automated.tool);
+    appendReviewDefinition(automatedList, "Modelo", automated.model);
+    appendReviewDefinition(automatedList, "Provedor", automated.provider);
+    appendReviewDefinition(automatedList, "Versão do prompt", automated.prompt_version, { mono: true });
+    appendReviewDefinition(automatedList, "Hash do prompt", automated.prompt_sha256, { mono: true });
+    automatedColumn.appendChild(automatedList);
+    if (automated.evidence) {
+      automatedColumn.appendChild(createElement("p", { className: "evidence-text", text: automated.evidence }));
+    } else {
+      automatedColumn.appendChild(createElement("p", { className: "empty-state", text: "Sem evidência automatizada registrada." }));
+    }
+    columns.appendChild(automatedColumn);
+
+    const humanColumn = createElement("div", { className: "dimension-column dimension-column--human" });
+    humanColumn.appendChild(createElement("h5", { text: "Revisão humana" }));
+    humanColumn.appendChild(humanBadge(human.status));
+    const humanList = createElement("dl", { className: "definition-list" });
+    appendReviewDefinition(humanList, "Papel do revisor", human.reviewer_role ? humanize(human.reviewer_role) : null);
+    appendReviewDefinition(humanList, "Data", human.date);
+    appendReviewDefinition(humanList, "Nota", human.note);
+    humanColumn.appendChild(humanList);
+    if (!human.note) {
+      humanColumn.appendChild(
+        createElement("p", {
+          className: "empty-state",
+          text: "Nenhuma nota humana registrada."
+        })
+      );
+    }
+    columns.appendChild(humanColumn);
+
+    const effectiveColumn = createElement("div", { className: "dimension-column dimension-column--effective" });
+    effectiveColumn.appendChild(createElement("h5", { text: "Estado efetivo" }));
+    effectiveColumn.appendChild(effectiveBadge(dimension.effective));
+    const effectiveList = createElement("dl", { className: "definition-list" });
+    appendReviewDefinition(effectiveList, "Versão da revisão", dimension.review_version);
+    appendReviewDefinition(effectiveList, "Hash do conteúdo", dimension.content_sha256, { mono: true });
+    effectiveColumn.appendChild(effectiveList);
+    effectiveColumn.appendChild(
+      createElement("p", {
+        className: "empty-state",
+        text: "Calculado pelo motor oficial; a interface não recalcula este estado."
+      })
+    );
+    columns.appendChild(effectiveColumn);
+
+    body.appendChild(columns);
+    panel.appendChild(body);
+    list.appendChild(panel);
+  });
+
+  section.appendChild(list);
+  section.appendChild(
+    createElement("p", {
+      className: "section-footnote",
+      text: "As seis dimensões são independentes. Um estado efetivo automatizado não representa aprovação humana."
+    })
+  );
+  return section;
+}
+
+function renderEditorialSection(data) {
+  const editorial = data.editorial_review || {};
+  const classification = data.classification || {};
+  const section = createRecordSection(
+    "Área D",
+    "Revisão editorial",
+    "A decisão editorial é apresentada separadamente da revisão humana das dimensões."
+  );
+  const card = createElement("div", { className: "record-card" });
+  const statusRow = createElement("div", { className: "editorial-status-row" });
+  statusRow.appendChild(createElement("span", { className: "metric-label", text: "human_review" }));
+  statusRow.appendChild(editorialBadge(editorial.human_review));
+  statusRow.appendChild(createElement("span", { className: "metric-label", text: "Estado do exemplo (example_status)" }));
+  statusRow.appendChild(
+    smallBadge(
+      classification.example_status ? exampleStatusLabel(classification.example_status) : "—",
+      "unverified"
+    )
+  );
+  card.appendChild(statusRow);
+
+  const list = createElement("dl", { className: "definition-list" });
+  appendDefinition(list, "Decisão editorial (human_review)", editorial.human_review ? EDITORIAL_FULL_LABELS[editorial.human_review] || humanize(editorial.human_review) : null);
+  appendDefinition(list, "Estado do exemplo", classification.example_status ? exampleStatusLabel(classification.example_status) : null);
+  appendDefinition(
+    list,
+    "Decisão de publicação",
+    classification.publication_decision ? publicationDecisionLabel(classification.publication_decision) : null
+  );
+  if (list.children.length) {
+    card.appendChild(list);
+  }
+
+  if (editorial.quality_notes) {
+    card.appendChild(createElement("h4", { className: "record-subheading", text: "Notas editoriais" }));
+    card.appendChild(createElement("p", { className: "long-text", text: editorial.quality_notes }));
+  } else {
+    card.appendChild(createElement("p", { className: "empty-state", text: "Nenhuma nota editorial registrada." }));
+  }
+
+  card.appendChild(
+    createElement("p", {
+      className: "record-note",
+      text: "Aprovação editorial (human_review) não representa aprovação das seis dimensões. A decisão editorial e a revisão humana dimensional são registros diferentes."
+    })
+  );
+  section.appendChild(card);
+  return section;
+}
+
+function renderEligibilitySection(data) {
+  const eligibility = data.eligibility || {};
+  const training = eligibility.training || {};
+  const section = createRecordSection(
+    "Área E",
+    "Elegibilidade",
+    "Estados e motivos são exibidos como retornados pela API; a interface não recalcula critérios."
+  );
+  const grid = createElement("div", { className: "eligibility-cards" });
+  const blocks = [
+    { title: "Experimental 1A", subtitle: "Treinamento experimental", block: training.experimental_1a },
+    { title: "Validada", subtitle: "Treinamento com validação humana", block: training.validated },
+    { title: "Publicação", subtitle: "Autorização editorial e de direitos", block: eligibility.publication }
+  ];
+
+  blocks.forEach((entry) => {
+    const card = createElement("article", { className: "eligibility-card" });
+    card.appendChild(createElement("h4", { text: entry.title }));
+    card.appendChild(createElement("p", { className: "panel-subtitle", text: entry.subtitle }));
+    card.appendChild(
+      eligibilityBadge(entry.block && entry.block.status ? entry.block.status : null)
+    );
+    const reasons = (entry.block && entry.block.reasons) || [];
+    if (reasons.length) {
+      const reasonList = createElement("ul", { className: "reason-list" });
+      reasons.forEach((reason) => {
+        const item = createElement("li", { className: "reason-item" });
+        item.appendChild(createElement("span", { className: "reason-label", text: reasonLabel(reason) }));
+        reasonList.appendChild(item);
+      });
+      card.appendChild(reasonList);
+    } else {
+      card.appendChild(
+        createElement("p", {
+          className: "empty-state",
+          text: "Nenhum motivo de bloqueio registrado."
+        })
+      );
+    }
+    grid.appendChild(card);
+  });
+
+  section.appendChild(grid);
+  return section;
+}
+
+function sourceRightsBadge(source) {
+  const label = source.rights_status ? rightsStatusLabel(source.rights_status) : "—";
+  return smallBadge(label, source.rights_status === "cleared" || source.rights_status === "cleared_with_attribution" ? "success" : "unverified");
+}
+
+function renderRightsSection(data) {
+  const rights = data.rights || {};
+  const sources = data.sources || [];
+  const section = createRecordSection(
+    "Área F",
+    "Direitos e risco",
+    "Direitos agregados, fontes relacionadas e risk tags efetivamente registradas."
+  );
+  const card = createElement("div", { className: "record-card" });
+  const summary = createElement("div", { className: "rights-summary" });
+  const rightsList = createElement("dl", { className: "definition-list" });
+  appendDefinition(rightsList, "Direitos agregados", rights.status ? rightsStatusLabel(rights.status) : null);
+  appendDefinition(rightsList, "Licença", rights.license_status ? licenseStatusLabel(rights.license_status) : null);
+  summary.appendChild(rightsList);
+  card.appendChild(summary);
+
+  card.appendChild(createElement("h4", { className: "record-subheading", text: "Risk tags registradas" }));
+  const riskContainer = createElement("div");
+  appendChipList(riskContainer, rights.risk_tags, riskTagLabel, "Nenhuma risk tag registrada.");
+  card.appendChild(riskContainer);
+  card.appendChild(
+    createElement("p", {
+      className: "record-note",
+      text: "Risk tags sugeridas não são apresentadas como decisões aprovadas. A ficha mostra apenas as tags e a resolução presentes no registro."
+    })
+  );
+
+  card.appendChild(createElement("h4", { className: "record-subheading", text: "Resolução de riscos" }));
+  const resolution = rights.risk_resolution;
+  if (resolution && typeof resolution === "object" && Object.keys(resolution).length) {
+    const resolutionList = createElement("div", { className: "resolution-list" });
+    Object.keys(resolution).forEach((key) => {
+      const value = resolution[key] || {};
+      const row = createElement("div", { className: "resolution-row" });
+      row.appendChild(createElement("span", { className: "resolution-tag", text: riskTagLabel(key) }));
+      if (value && typeof value === "object") {
+        row.appendChild(
+          smallBadge(
+            value.status ? resolutionStatusLabel(value.status) : "—",
+            value.status === "resolved" ? "success" : value.status === "pending" ? "warning" : "unverified"
+          )
+        );
+        if (value.note) {
+          row.appendChild(createElement("span", { className: "resolution-note", text: value.note }));
+        }
+      } else {
+        row.appendChild(createElement("span", { text: humanize(value) }));
+      }
+      resolutionList.appendChild(row);
+    });
+    card.appendChild(resolutionList);
+  } else {
+    card.appendChild(createElement("p", { className: "empty-state", text: "Nenhuma resolução de risco registrada." }));
+  }
+
+  card.appendChild(createElement("h4", { className: "record-subheading", text: "Fontes relacionadas" }));
+  if (!sources.length) {
+    card.appendChild(createElement("p", { className: "empty-state", text: "Nenhuma fonte relacionada retornada para este exemplo." }));
+  } else {
+    const sourceList = createElement("div", { className: "source-cards" });
+    sources.forEach((source) => {
+      const sourceCard = createElement("article", { className: "source-card" });
+      const head = createElement("div", { className: "source-card-head" });
+      head.appendChild(
+        createElement("strong", { className: "source-card-id", text: source.source_id || "—" })
+      );
+      head.appendChild(sourceRightsBadge(source));
+      sourceCard.appendChild(head);
+      sourceCard.appendChild(
+        createElement("p", {
+          className: "source-card-title",
+          text: source.title || (source.catalog_present === false ? "Fora do catálogo" : "Título não informado.")
+        })
+      );
+      const facts = createElement("dl", { className: "definition-list source-card-facts" });
+      const rightsRow = createElement("div", { className: "definition-row" });
+      rightsRow.appendChild(createElement("dt", { text: "Licença" }));
+      const rightsDetail = createElement("dd");
+      rightsDetail.appendChild(
+        smallBadge(
+          source.license_status ? licenseStatusLabel(source.license_status) : "—",
+          source.license_status === "approved_with_restrictions" || source.license_status === "mixed_eligible" ? "success" : "unverified"
+        )
+      );
+      rightsRow.appendChild(rightsDetail);
+      facts.appendChild(rightsRow);
+
+      const eligibleRow = createElement("div", { className: "definition-row" });
+      eligibleRow.appendChild(createElement("dt", { text: "Elegível 1A" }));
+      const eligibleDetail = createElement("dd");
+      eligibleDetail.appendChild(
+        source.eligible_for_1a === true
+          ? smallBadge("Sim", "success")
+          : source.eligible_for_1a === false
+            ? smallBadge("Não", "unverified")
+            : smallBadge("—", "unverified")
+      );
+      eligibleRow.appendChild(eligibleDetail);
+      facts.appendChild(eligibleRow);
+      sourceCard.appendChild(facts);
+      sourceList.appendChild(sourceCard);
+    });
+    card.appendChild(sourceList);
+  }
+  card.appendChild(
+    createElement("p", {
+      className: "record-note",
+      text: "A situação de uma fonte não autoriza automaticamente o uso do exemplo. Elegibilidade de fontes e elegibilidade de exemplos são conceitos diferentes."
+    })
+  );
+
+  section.appendChild(card);
+  return section;
+}
+
+function appendIntegrityCard(container, title, label, tone, rows, note) {
+  const card = createElement("article", { className: "integrity-card" });
+  card.appendChild(createElement("h4", { text: title }));
+  card.appendChild(badge(label, tone));
+  if (rows && rows.length) {
+    const list = createElement("dl", { className: "definition-list" });
+    rows.forEach((row) => {
+      appendDefinition(list, row.label, row.value, { mono: row.mono });
+    });
+    card.appendChild(list);
+  }
+  if (note) {
+    card.appendChild(createElement("p", { className: "empty-state", text: note }));
+  }
+  container.appendChild(card);
+}
+
+function renderProvenanceSection(data) {
+  const integrity = data.integrity || {};
+  const content = integrity.content || data.content || {};
+  const provenance = data.provenance || {};
+  const section = createRecordSection(
+    "Área G",
+    "Proveniência e integridade",
+    "Correspondência técnica de hashes e proveniência das avaliações. Não representa validação humana ou agronômica."
+  );
+
+  const grid = createElement("div", { className: "integrity-grid" });
+  appendIntegrityCard(
+    grid,
+    "Conteúdo",
+    contentLabel(content.status),
+    contentTone(content.status),
+    [
+      { label: "Hash do conteúdo", value: content.content_sha256, mono: true },
+      { label: "Motivos", value: (content.reasons || []).join("; ") }
+    ],
+    content.status === "validated"
+      ? "O texto corresponde ao hash canônico do conteúdo avaliado."
+      : "A correspondência do conteúdo não foi confirmada."
+  );
+
+  const blockHashes = integrity.block_hashes || {};
+  appendIntegrityCard(
+    grid,
+    "Hashes dimensionais",
+    integrityLabel(blockHashes.status, true),
+    integrityTone(blockHashes.status),
+    [
+      {
+        label: "Dimensões divergentes",
+        value: (blockHashes.divergent_dimensions || []).map((dimension) => dimensionLabelOf(data, dimension)).join("; ") || "Nenhuma"
+      }
+    ],
+    blockHashes.status === "ok"
+      ? "Os hashes dos blocos dimensionais correspondem ao conteúdo avaliado."
+      : "Há divergência em blocos dimensionais específicos."
+  );
+
+  const effective = integrity.effective || {};
+  appendIntegrityCard(
+    grid,
+    "Estado efetivo",
+    integrityLabel(effective.status, false),
+    integrityTone(effective.status),
+    [
+      {
+        label: "Dimensões divergentes",
+        value: (effective.divergent_dimensions || []).map((dimension) => dimensionLabelOf(data, dimension)).join("; ") || "Nenhuma"
+      }
+    ],
+    effective.status === "ok"
+      ? "O estado efetivo armazenado corresponde ao recálculo oficial."
+      : "O estado efetivo diverge em dimensões específicas."
+  );
+
+  const eligibilityIntegrity = integrity.eligibility || {};
+  appendIntegrityCard(
+    grid,
+    "Elegibilidade",
+    integrityLabel(eligibilityIntegrity.status, false),
+    integrityTone(eligibilityIntegrity.status),
+    [],
+    eligibilityIntegrity.status === "ok"
+      ? "A elegibilidade armazenada corresponde ao recálculo oficial."
+      : "A elegibilidade não foi confirmada pelo recálculo oficial."
+  );
+
+  const rightsIntegrity = integrity.rights || {};
+  appendIntegrityCard(
+    grid,
+    "Direitos",
+    integrityLabel(rightsIntegrity.status, false),
+    integrityTone(rightsIntegrity.status),
+    [],
+    rightsIntegrity.status === "ok"
+      ? "Os direitos agregados correspondem ao recálculo oficial."
+      : "Os direitos agregados não foram confirmados pelo recálculo oficial."
+  );
+
+  const prompt = integrity.prompt || {};
+  appendIntegrityCard(
+    grid,
+    "Prompt do sistema",
+    integrityLabel(prompt.status, false),
+    integrityTone(prompt.status),
+    [
+      { label: "Versão", value: prompt.version, mono: true },
+      { label: "Hash registrado", value: prompt.registered_sha256, mono: true },
+      { label: "Hash do arquivo", value: prompt.file_sha256, mono: true }
+    ],
+    prompt.status === "ok"
+      ? "O prompt registrado corresponde ao arquivo canônico."
+      : "O prompt não foi confirmado contra o arquivo canônico."
+  );
+  section.appendChild(grid);
+
+  const provenanceCard = createElement("div", { className: "record-card provenance-card" });
+  provenanceCard.appendChild(createElement("h4", { className: "record-subheading", text: "Proveniência das avaliações" }));
+  const provenanceList = createElement("dl", { className: "definition-list" });
+  appendDefinition(
+    provenanceList,
+    "Passada 2 aplicada",
+    provenance.pass2_applied === true ? "Sim" : provenance.pass2_applied === false ? "Não" : null
+  );
+  appendDefinition(provenanceList, "Hash da passada 1", provenance.pass1_sha256, { mono: true });
+  appendDefinition(provenanceList, "Hash da passada 2", provenance.pass2_sha256, { mono: true });
+  appendDefinition(provenanceList, "Hash de contexto da passada 2", provenance.pass2_context_sha256, { mono: true });
+  provenanceCard.appendChild(provenanceList);
+
+  const provenanceDimensions = provenance.dimensions || {};
+  const affected = Object.keys(provenanceDimensions).filter((key) => {
+    const block = provenanceDimensions[key] || {};
+    return block.origin === "pass2" || block.pass2_status !== null && block.pass2_status !== undefined;
+  });
+  const affectedWrap = createElement("div", { className: "provenance-affected" });
+  affectedWrap.appendChild(createElement("h5", { text: "Dimensões afetadas pela passada 2" }));
+  appendChipList(
+    affectedWrap,
+    affected,
+    (key) => dimensionLabelOf(data, key),
+    provenance.pass2_applied === false ? "Passada 2 não aplicada a este registro." : "Nenhuma dimensão afetada pela passada 2."
+  );
+  provenanceCard.appendChild(affectedWrap);
+
+  if (Object.keys(provenanceDimensions).length) {
+    const wrap = createElement("div", { className: "table-wrap table-wrap--nested" });
+    const table = createElement("table", { className: "data-table provenance-table" });
+    table.appendChild(createElement("caption", { className: "visually-hidden", text: "Proveniência por dimensão" }));
+    const thead = createElement("thead");
+    const headRow = createElement("tr");
+    ["Dimensão", "Origem", "Passada 1", "Passada 2", "Consolidado", "Efetivo"].forEach((label) => {
+      headRow.appendChild(createElement("th", { text: label, attrs: { scope: "col" } }));
+    });
+    thead.appendChild(headRow);
+    table.appendChild(thead);
+    const tbody = createElement("tbody");
+    Object.keys(provenanceDimensions).forEach((key) => {
+      const block = provenanceDimensions[key] || {};
+      const row = createElement("tr");
+      row.appendChild(createElement("th", { text: dimensionLabelOf(data, key), attrs: { scope: "row" } }));
+      row.appendChild(createElement("td", { text: block.origin === "pass2" ? "Passada 2" : block.origin === "pass1" ? "Passada 1" : humanize(block.origin) }));
+      const pass1 = createElement("td");
+      pass1.appendChild(automatedBadge(block.pass1_status));
+      row.appendChild(pass1);
+      const pass2 = createElement("td");
+      if (block.pass2_status === null || block.pass2_status === undefined) {
+        pass2.appendChild(createElement("span", { className: "empty-state", text: "—" }));
+      } else {
+        pass2.appendChild(automatedBadge(block.pass2_status));
+      }
+      row.appendChild(pass2);
+      const consolidated = createElement("td");
+      consolidated.appendChild(automatedBadge(block.consolidated_status));
+      row.appendChild(consolidated);
+      const effectiveCell = createElement("td");
+      effectiveCell.appendChild(effectiveBadge(block.effective));
+      row.appendChild(effectiveCell);
+      tbody.appendChild(row);
+    });
+    table.appendChild(tbody);
+    wrap.appendChild(table);
+    provenanceCard.appendChild(wrap);
+  }
+
+  provenanceCard.appendChild(
+    createElement("p", {
+      className: "record-note",
+      text: "Os rótulos Correspondência confirmada, Não confirmado, Divergência e Não verificado descrevem apenas a correspondência técnica de hashes."
+    })
+  );
+  section.appendChild(provenanceCard);
+  return section;
+}
+
+function renderDetail(data) {
+  clearStatusMessage(els.example.status);
+  const content = els.example.content;
+  clearNode(content);
+  content.setAttribute("aria-busy", "false");
+  content.appendChild(renderRecordHeader(data));
+  appendDetailAlerts(content, data);
+  content.appendChild(renderQuestionAnswerSection(data));
+
+  const layout = createElement("div", { className: "record-layout" });
+  const main = createElement("div", { className: "record-main" });
+  const side = createElement("div", { className: "record-side" });
+  main.appendChild(renderDimensionsSection(data));
+  main.appendChild(renderEditorialSection(data));
+  main.appendChild(renderProvenanceSection(data));
+  side.appendChild(renderMetadataSection(data));
+  side.appendChild(renderEligibilitySection(data));
+  side.appendChild(renderRightsSection(data));
+  layout.appendChild(main);
+  layout.appendChild(side);
+  content.appendChild(layout);
+}
+
+function detailContextFromParams(params) {
+  const context = new URLSearchParams();
+  LIST_CONTEXT_KEYS.forEach((key) => {
+    const value = params.get(key);
+    if (value !== null && value !== "") {
+      context.set(key, value);
+    }
+  });
+  return context;
+}
+
+async function fetchDetailContext(context, exampleId) {
+  const listState = readListState(context);
+  const target = { q: listState.q, filters: listState.filters, sort: listState.sort, order: listState.order, limit: REFERENCE_LIMIT, offset: 0 };
+  const items = [];
+  let total = 0;
+  let pages = 0;
+  while (pages < 50) {
+    pages += 1;
+    const payload = await fetchExampleList(target);
+    const pageItems = payload.data.items || [];
+    total = Number(payload.data.total) || total;
+    pageItems.forEach((item) => items.push(item));
+    const index = items.findIndex((item) => item.example_id === exampleId);
+    if (index !== -1) {
+      return { items, index, total };
+    }
+    if (!pageItems.length || target.offset + REFERENCE_LIMIT >= total) {
+      break;
+    }
+    target.offset += REFERENCE_LIMIT;
+  }
+  return { items, index: -1, total };
+}
+
+function createDetailNavLink(label, href, disabled) {
+  if (disabled) {
+    return createElement("span", {
+      className: "detail-nav-link detail-nav-link--disabled",
+      text: label,
+      attrs: { "aria-disabled": "true" }
+    });
+  }
+  return createElement("a", {
+    className: "detail-nav-link",
+    text: label,
+    attrs: { href, "data-internal": "" }
+  });
+}
+
+function neighbourPageOffset(index, listState) {
+  return Math.max(0, Math.floor(index / listState.limit) * listState.limit);
+}
+
+function updateDetailToolbar() {
+  const context = detailState.context;
+  const listState = readListState(context);
+  const index = detailState.contextIndex;
+  const items = detailState.contextItems || [];
+  const total = detailState.contextTotal || 0;
+
+  const pageOffset = index >= 0 ? neighbourPageOffset(index, listState) : listState.offset;
+  const backState = Object.assign({}, listState, { offset: pageOffset });
+  const backParams = buildListUrl(backState);
+  const backHash = detailState.exampleId ? "#exemplo-" + encodeURIComponent(detailState.exampleId) : "";
+  els.example.back.setAttribute("href", backParams + backHash);
+
+  clearNode(els.example.nav);
+  if (index < 0) {
+    els.example.nav.appendChild(
+      createElement("span", {
+        className: "detail-nav-link detail-nav-link--disabled",
+        text: "Navegação indisponível para o contexto atual",
+        attrs: { "aria-disabled": "true" }
+      })
+    );
+    return;
+  }
+
+  els.example.nav.appendChild(
+    createElement("span", {
+      className: "detail-position",
+      text: "Exemplo " + formatNumber(index + 1) + " de " + formatNumber(total)
+    })
+  );
+
+  const previousItem = index > 0 ? items[index - 1] : null;
+  const nextItem = index + 1 < items.length ? items[index + 1] : null;
+  const previousIndex = index - 1;
+  const nextIndex = index + 1;
+
+  const previousState = Object.assign({}, listState, {
+    offset: previousItem ? neighbourPageOffset(previousIndex, listState) : 0
+  });
+  const nextState = Object.assign({}, listState, {
+    offset: nextItem ? neighbourPageOffset(nextIndex, listState) : 0
+  });
+
+  els.example.nav.appendChild(
+    createDetailNavLink(
+      previousItem ? "← Anterior · " + previousItem.example_id : "← Anterior",
+      previousItem ? detailUrl(previousItem.example_id, previousState) : "#",
+      !previousItem
+    )
+  );
+  els.example.nav.appendChild(
+    createDetailNavLink(
+      nextItem ? "Próximo · " + nextItem.example_id + " →" : "Próximo →",
+      nextItem ? detailUrl(nextItem.example_id, nextState) : "#",
+      !nextItem
+    )
+  );
+}
+
+function renderDetailError(error) {
+  const content = els.example.content;
+  clearNode(content);
+  content.setAttribute("aria-busy", "false");
+  const notFound = error && error.status === 404;
+  setStatusMessage(els.example.status, {
+    tone: "danger",
+    title: notFound ? "Exemplo não encontrado" : "Não foi possível carregar a ficha",
+    message:
+      (error && error.message ? error.message : "Falha inesperada.") +
+      " Use o link de voltar para retornar à lista.",
+    action: {
+      label: "Tentar novamente",
+      onClick: () => loadExampleDetail(detailState.exampleId, state.route.params)
+    }
+  });
+  if (notFound) {
+    document.title = "AgroEco Curator — Exemplo não encontrado";
+  }
+}
+
+async function loadExampleDetail(exampleId, params) {
+  const context = detailContextFromParams(params);
+  detailState.exampleId = exampleId;
+  detailState.context = context;
+  detailState.data = null;
+  detailState.error = null;
+  detailState.contextItems = null;
+  detailState.contextTotal = 0;
+  detailState.contextIndex = -1;
+  detailState.contextError = null;
+  const requestId = detailState.requestId + 1;
+  detailState.requestId = requestId;
+  detailState.loading = true;
+
+  els.example.content.setAttribute("aria-busy", "true");
+  clearNode(els.example.content);
+  setStatusMessage(els.example.status, {
+    tone: "info",
+    title: "Carregando ficha",
+    message: "Consultando o exemplo e o contexto da lista."
+  });
+  updateDetailToolbar();
+
+  const detailPromise = fetchJson("/api/examples/" + encodeURIComponent(exampleId));
+  const contextPromise = fetchDetailContext(context, exampleId);
+  const results = await Promise.allSettled([detailPromise, contextPromise]);
+  if (requestId !== detailState.requestId) {
+    return;
+  }
+  detailState.loading = false;
+
+  const contextResult = results[1];
+  if (contextResult.status === "fulfilled") {
+    detailState.contextItems = contextResult.value.items;
+    detailState.contextTotal = contextResult.value.total;
+    detailState.contextIndex = contextResult.value.index;
+  } else {
+    detailState.contextError = contextResult.reason;
+  }
+  updateDetailToolbar();
+
+  const detailResult = results[0];
+  if (detailResult.status === "rejected") {
+    detailState.error = detailResult.reason;
+    renderDetailError(detailResult.reason);
+    return;
+  }
+
+  detailState.data = detailResult.value.data;
+  renderDetail(detailState.data);
+  document.title = "AgroEco Curator — " + (detailState.data.example_id || exampleId);
+}
+
+function refreshActiveRouteView() {
+  if (state.route.name === "examples") {
+    resetExampleReference();
+    loadExamplesView();
+  } else if (state.route.name === "example") {
+    loadExampleDetail(state.route.exampleId, state.route.params);
+  }
+}
+
+function initialize() {
+  document.addEventListener("click", handleInternalLink);
+  window.addEventListener("popstate", () => renderRoute({ scroll: false }));
+
+  document.querySelectorAll(".sort-button[data-sort]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const base = examplesState.listState || readListState(state.route.params);
+      const field = button.getAttribute("data-sort");
+      const same = base.sort === field;
+      const next = Object.assign({}, base, {
+        sort: field,
+        order: same && base.order === "asc" ? "desc" : same ? "asc" : "asc",
+        offset: 0
+      });
+      navigateListState(next);
+    });
+  });
+
+  if (els.examples.form) {
+    els.examples.form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      applyListFilters(true);
+    });
+  }
+  if (els.examples.clear) {
+    els.examples.clear.addEventListener("click", () => {
+      if (els.examples.search) {
+        els.examples.search.value = "";
+      }
+      const base = examplesState.listState || readListState(state.route.params);
+      navigateListState({
+        q: "",
+        filters: {},
+        sort: base.sort,
+        order: base.order,
+        limit: base.limit,
+        offset: 0
+      });
+    });
+  }
+  if (els.examples.apply) {
+    els.examples.apply.addEventListener("click", () => applyListFilters(true));
+  }
+  if (els.examples.sort) {
+    els.examples.sort.addEventListener("change", () => {
+      const next = currentFormListState();
+      next.offset = 0;
+      navigateListState(next);
+    });
+  }
+  if (els.examples.order) {
+    els.examples.order.addEventListener("change", () => {
+      const next = currentFormListState();
+      next.offset = 0;
+      navigateListState(next);
+    });
+  }
+  if (els.examples.pageSize) {
+    els.examples.pageSize.addEventListener("change", () => {
+      const next = currentFormListState();
+      next.offset = 0;
+      navigateListState(next);
+    });
+  }
+
+  renderRoute({ scroll: false });
+  if (!state.hasData && !state.loading) {
+    loadDashboard();
+  }
+}
+
 if (els.reloadButton) {
   els.reloadButton.addEventListener("click", handleReload);
 }
 
-loadDashboard();
+initialize();

@@ -24,24 +24,23 @@
       </div>
 
       <nav class="primary-nav" aria-label="Seções da aplicação">
-        <a class="nav-item nav-item--active" href="/" aria-current="page">
+        <a class="nav-item nav-item--active" href="/" data-nav="overview" data-internal aria-current="page">
           <span class="nav-glyph" aria-hidden="true">◧</span>
           <span class="nav-label">Visão geral</span>
         </a>
-        <span class="nav-item nav-item--disabled" aria-disabled="true">
+        <a class="nav-item" href="/exemplos" data-nav="examples" data-internal>
           <span class="nav-glyph" aria-hidden="true">▤</span>
           <span class="nav-label">Exemplos</span>
-          <span class="nav-tag">Fase 3B</span>
-        </span>
-        <span class="nav-item nav-item--disabled" aria-disabled="true">
+        </a>
+        <span class="nav-item nav-item--disabled" data-nav="sources" aria-disabled="true">
           <span class="nav-glyph" aria-hidden="true">▥</span>
           <span class="nav-label">Fontes</span>
-          <span class="nav-tag">Fase 3B</span>
+          <span class="nav-tag">Fase 3B.2</span>
         </span>
-        <span class="nav-item nav-item--disabled" aria-disabled="true">
+        <span class="nav-item nav-item--disabled" data-nav="integrity" aria-disabled="true">
           <span class="nav-glyph" aria-hidden="true">◫</span>
           <span class="nav-label">Integridade</span>
-          <span class="nav-tag">Fase 3B</span>
+          <span class="nav-tag">Fase 3B.2</span>
         </span>
       </nav>
 
@@ -94,229 +93,373 @@
       </header>
 
       <main class="content" id="conteudo" tabindex="-1">
-        <div class="page-heading">
-          <div>
-            <h2>Visão geral</h2>
-            <p>Panorama do piloto 1C com avaliação automatizada, revisão humana dimensional, decisão editorial e elegibilidade apresentadas separadamente.</p>
-          </div>
-          <p class="page-stamp" id="page-stamp">Carregando dados…</p>
-        </div>
-
         <div class="notice-stack" id="notice-stack" aria-live="polite"></div>
 
-        <section class="section" aria-labelledby="area-a-title">
-          <div class="section-head">
+        <section class="view" id="view-overview" aria-labelledby="view-overview-title">
+          <div class="page-heading">
             <div>
-              <p class="section-kicker">Área A</p>
-              <h3 id="area-a-title">Resumo do piloto</h3>
+              <h2 id="view-overview-title">Visão geral</h2>
+              <p>Panorama do piloto 1C com avaliação automatizada, revisão humana dimensional, decisão editorial e elegibilidade apresentadas separadamente.</p>
             </div>
-            <p class="section-note">Indicadores derivados de <code>/api/summary</code> e <code>/api/health</code>.</p>
+            <p class="page-stamp" id="page-stamp">Carregando dados…</p>
           </div>
 
-          <div class="metric-strip">
-            <div class="metric">
-              <span class="metric-label">Exemplos no piloto</span>
-              <strong class="metric-value" id="metric-examples">—</strong>
-              <span class="metric-note">Registros carregados</span>
-            </div>
-            <div class="metric">
-              <span class="metric-label">Dimensões avaliadas</span>
-              <strong class="metric-value" id="metric-dimension-blocks">—</strong>
-              <span class="metric-note">Blocos dimensionais (6 por exemplo)</span>
-            </div>
-            <div class="metric">
-              <span class="metric-label">Exemplos com atenção humana</span>
-              <strong class="metric-value" id="metric-needs-human-examples">—</strong>
-              <span class="metric-note">Ao menos uma dimensão</span>
-            </div>
-            <div class="metric">
-              <span class="metric-label">Revisões humanas pendentes</span>
-              <strong class="metric-value" id="metric-human-pending">—</strong>
-              <span class="metric-note">Blocos dimensionais</span>
-            </div>
-          </div>
-
-          <div class="panel-grid">
-            <article class="panel" aria-labelledby="automated-title">
-              <div class="panel-head">
-                <h4 id="automated-title">Avaliação automatizada</h4>
-                <span class="panel-tag">Automatizada</span>
+          <section class="section" aria-labelledby="area-a-title">
+            <div class="section-head">
+              <div>
+                <p class="section-kicker">Área A</p>
+                <h3 id="area-a-title">Resumo do piloto</h3>
               </div>
-              <div class="chart-block" id="automated-distribution"></div>
-              <p class="panel-note">Avaliação automatizada aprovada não equivale a aprovação humana.</p>
-            </article>
+              <p class="section-note">Indicadores derivados de <code>/api/summary</code> e <code>/api/health</code>.</p>
+            </div>
 
-            <article class="panel" aria-labelledby="human-title">
-              <div class="panel-head">
-                <h4 id="human-title">Revisão humana dimensional</h4>
-                <span class="panel-tag">Humana</span>
+            <div class="metric-strip">
+              <div class="metric">
+                <span class="metric-label">Exemplos no piloto</span>
+                <strong class="metric-value" id="metric-examples">—</strong>
+                <span class="metric-note">Registros carregados</span>
               </div>
-              <div class="list-block" id="human-review-summary"></div>
-              <p class="panel-note">Cada dimensão é revisada separadamente e permanece independente da decisão editorial.</p>
-            </article>
-
-            <article class="panel" aria-labelledby="editorial-title">
-              <div class="panel-head">
-                <h4 id="editorial-title">Decisão editorial</h4>
-                <span class="panel-tag">Editorial</span>
+              <div class="metric">
+                <span class="metric-label">Dimensões avaliadas</span>
+                <strong class="metric-value" id="metric-dimension-blocks">—</strong>
+                <span class="metric-note">Blocos dimensionais (6 por exemplo)</span>
               </div>
-              <div class="list-block" id="editorial-summary"></div>
-              <p class="panel-note">O estado editorial do exemplo não substitui a revisão humana das dimensões.</p>
-            </article>
-          </div>
-
-          <article class="panel panel--wide" aria-labelledby="needs-human-title">
-            <div class="panel-head">
-              <h4 id="needs-human-title">Dimensões que requerem atenção humana</h4>
-              <span class="panel-tag">Revisão humana</span>
+              <div class="metric">
+                <span class="metric-label">Exemplos com atenção humana</span>
+                <strong class="metric-value" id="metric-needs-human-examples">—</strong>
+                <span class="metric-note">Ao menos uma dimensão</span>
+              </div>
+              <div class="metric">
+                <span class="metric-label">Revisões humanas pendentes</span>
+                <strong class="metric-value" id="metric-human-pending">—</strong>
+                <span class="metric-note">Blocos dimensionais</span>
+              </div>
             </div>
-            <div class="dimension-block" id="needs-human-dimensions"></div>
-          </article>
+
+            <div class="panel-grid">
+              <article class="panel" aria-labelledby="automated-title">
+                <div class="panel-head">
+                  <h4 id="automated-title">Avaliação automatizada</h4>
+                  <span class="panel-tag">Automatizada</span>
+                </div>
+                <div class="chart-block" id="automated-distribution"></div>
+                <p class="panel-note">Avaliação automatizada aprovada não equivale a aprovação humana.</p>
+              </article>
+
+              <article class="panel" aria-labelledby="human-title">
+                <div class="panel-head">
+                  <h4 id="human-title">Revisão humana dimensional</h4>
+                  <span class="panel-tag">Humana</span>
+                </div>
+                <div class="list-block" id="human-review-summary"></div>
+                <p class="panel-note">Cada dimensão é revisada separadamente e permanece independente da decisão editorial.</p>
+              </article>
+
+              <article class="panel" aria-labelledby="editorial-title">
+                <div class="panel-head">
+                  <h4 id="editorial-title">Decisão editorial</h4>
+                  <span class="panel-tag">Editorial</span>
+                </div>
+                <div class="list-block" id="editorial-summary"></div>
+                <p class="panel-note">O estado editorial do exemplo não substitui a revisão humana das dimensões.</p>
+              </article>
+            </div>
+
+            <article class="panel panel--wide" aria-labelledby="needs-human-title">
+              <div class="panel-head">
+                <h4 id="needs-human-title">Dimensões que requerem atenção humana</h4>
+                <span class="panel-tag">Revisão humana</span>
+              </div>
+              <div class="dimension-block" id="needs-human-dimensions"></div>
+            </article>
+          </section>
+
+          <section class="section" aria-labelledby="area-b-title">
+            <div class="section-head">
+              <div>
+                <p class="section-kicker">Área B</p>
+                <h3 id="area-b-title">Elegibilidade dos exemplos</h3>
+              </div>
+              <p class="section-note">Elegibilidade de exemplos é diferente da elegibilidade de fontes exibida na Área C.</p>
+            </div>
+
+            <div class="panel-grid panel-grid--three">
+              <article class="panel eligibility-panel" aria-labelledby="elig-exp-title">
+                <h4 id="elig-exp-title">Experimental 1A</h4>
+                <p class="panel-subtitle">Treinamento experimental</p>
+                <div class="eligibility-figure" id="elig-exp-figure"></div>
+                <h5>Motivos de bloqueio</h5>
+                <div class="reason-block" id="elig-exp-reasons"></div>
+              </article>
+
+              <article class="panel eligibility-panel" aria-labelledby="elig-validated-title">
+                <h4 id="elig-validated-title">Validada</h4>
+                <p class="panel-subtitle">Treinamento com validação humana</p>
+                <div class="eligibility-figure" id="elig-validated-figure"></div>
+                <h5>Motivos de bloqueio</h5>
+                <div class="reason-block" id="elig-validated-reasons"></div>
+              </article>
+
+              <article class="panel eligibility-panel" aria-labelledby="elig-publication-title">
+                <h4 id="elig-publication-title">Publicação</h4>
+                <p class="panel-subtitle">Autorização editorial e de direitos</p>
+                <div class="eligibility-figure" id="elig-publication-figure"></div>
+                <h5>Motivos de bloqueio</h5>
+                <div class="reason-block" id="elig-publication-reasons"></div>
+              </article>
+            </div>
+
+            <p class="section-footnote">A elegibilidade de fontes (campo <code>eligible_for_1a</code>) avalia o direito de uso da fonte. Ela não autoriza automaticamente um exemplo e não substitui os critérios de revisão e publicação.</p>
+          </section>
+
+          <section class="section" aria-labelledby="area-c-title">
+            <div class="section-head">
+              <div>
+                <p class="section-kicker">Área C</p>
+                <h3 id="area-c-title">Fontes do catálogo</h3>
+              </div>
+              <p class="section-note">Cobertura do catálogo e uso das fontes pelo piloto.</p>
+            </div>
+
+            <div class="metric-strip metric-strip--five">
+              <div class="metric">
+                <span class="metric-label">No catálogo</span>
+                <strong class="metric-value" id="src-catalog">—</strong>
+              </div>
+              <div class="metric">
+                <span class="metric-label">Usadas no piloto</span>
+                <strong class="metric-value" id="src-used">—</strong>
+              </div>
+              <div class="metric">
+                <span class="metric-label">Não utilizadas</span>
+                <strong class="metric-value" id="src-unused">—</strong>
+              </div>
+              <div class="metric">
+                <span class="metric-label">Elegíveis para 1A</span>
+                <strong class="metric-value" id="src-eligible">—</strong>
+              </div>
+              <div class="metric">
+                <span class="metric-label">Não elegíveis para 1A</span>
+                <strong class="metric-value" id="src-ineligible">—</strong>
+              </div>
+            </div>
+
+            <div class="panel-grid">
+              <article class="panel" aria-labelledby="sources-used-title">
+                <h4 id="sources-used-title">Uso no piloto</h4>
+                <div class="chart-block" id="sources-used-chart"></div>
+              </article>
+              <article class="panel" aria-labelledby="sources-eligible-title">
+                <h4 id="sources-eligible-title">Elegibilidade das fontes</h4>
+                <div class="chart-block" id="sources-eligible-chart"></div>
+              </article>
+            </div>
+
+            <p class="section-footnote" id="sources-footnote"></p>
+          </section>
+
+          <section class="section" aria-labelledby="area-d-title">
+            <div class="section-head">
+              <div>
+                <p class="section-kicker">Área D</p>
+                <h3 id="area-d-title">Integridade do snapshot</h3>
+              </div>
+              <p class="section-note">Cada verificação é exibida com seu resultado real. O que não foi verificado não é apresentado como verificado.</p>
+            </div>
+
+            <div class="integrity-overview">
+              <div>
+                <span class="metric-label">Situação geral</span>
+                <div id="integrity-overall"></div>
+              </div>
+              <p class="section-note" id="integrity-overall-note"></p>
+            </div>
+
+            <div class="table-wrap">
+              <table class="data-table">
+                <caption class="visually-hidden">Verificações de integridade do snapshot</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Verificação</th>
+                    <th scope="col">Situação</th>
+                    <th scope="col">Detalhe</th>
+                  </tr>
+                </thead>
+                <tbody id="integrity-checks-body"></tbody>
+              </table>
+            </div>
+
+            <div class="panel-grid">
+              <article class="panel" aria-labelledby="integrity-warnings-title">
+                <h4 id="integrity-warnings-title">Avisos e divergências</h4>
+                <div class="list-block" id="integrity-warnings"></div>
+              </article>
+              <article class="panel" aria-labelledby="integrity-manifest-title">
+                <h4 id="integrity-manifest-title">Arquivos fora do manifesto</h4>
+                <div class="list-block" id="integrity-manifest"></div>
+              </article>
+            </div>
+          </section>
+
+          <section class="section" aria-labelledby="area-e-title">
+            <div class="section-head">
+              <div>
+                <p class="section-kicker">Área E</p>
+                <h3 id="area-e-title">Pendências importantes</h3>
+              </div>
+              <p class="section-note">Sinais disponíveis na API para orientar a inspeção posterior.</p>
+            </div>
+
+            <div class="pending-block" id="pending-list"></div>
+            <p class="section-footnote">A inspeção detalhada de cada exemplo está disponível na área <a href="/exemplos" data-internal>Exemplos</a>.</p>
+          </section>
+
+          <footer class="page-footer">
+            <p>AgroEco Curator · leitura local em <code>127.0.0.1</code> · sem escrita na Base de Datasets.</p>
+          </footer>
         </section>
 
-        <section class="section" aria-labelledby="area-b-title">
-          <div class="section-head">
+        <section class="view" id="view-examples" aria-labelledby="view-examples-title" hidden>
+          <div class="page-heading">
             <div>
-              <p class="section-kicker">Área B</p>
-              <h3 id="area-b-title">Elegibilidade dos exemplos</h3>
+              <p class="section-kicker">Exemplos</p>
+              <h2 id="view-examples-title">Explorar exemplos</h2>
+              <p>Busque e filtre os registros do piloto. A lista carrega somente prévias; os textos integrais aparecem na ficha de cada exemplo.</p>
             </div>
-            <p class="section-note">Elegibilidade de exemplos é diferente da elegibilidade de fontes exibida na Área C.</p>
+            <p class="page-stamp" id="examples-stamp">Carregando exemplos…</p>
           </div>
 
-          <div class="panel-grid panel-grid--three">
-            <article class="panel eligibility-panel" aria-labelledby="elig-exp-title">
-              <h4 id="elig-exp-title">Experimental 1A</h4>
-              <p class="panel-subtitle">Treinamento experimental</p>
-              <div class="eligibility-figure" id="elig-exp-figure"></div>
-              <h5>Motivos de bloqueio</h5>
-              <div class="reason-block" id="elig-exp-reasons"></div>
-            </article>
+          <section class="section section--tight" aria-labelledby="examples-indicators-title">
+            <div class="section-head">
+              <div>
+                <h3 id="examples-indicators-title">Panorama do conjunto</h3>
+              </div>
+              <p class="section-note">Indicadores calculados a partir das prévias retornadas pela API.</p>
+            </div>
+            <div class="metric-strip metric-strip--four" id="examples-indicators"></div>
+            <p class="section-footnote" id="examples-indicators-note"></p>
+          </section>
 
-            <article class="panel eligibility-panel" aria-labelledby="elig-validated-title">
-              <h4 id="elig-validated-title">Validada</h4>
-              <p class="panel-subtitle">Treinamento com validação humana</p>
-              <div class="eligibility-figure" id="elig-validated-figure"></div>
-              <h5>Motivos de bloqueio</h5>
-              <div class="reason-block" id="elig-validated-reasons"></div>
-            </article>
+          <section class="section section--tight" aria-labelledby="examples-filters-title">
+            <div class="section-head">
+              <div>
+                <h3 id="examples-filters-title">Busca e filtros</h3>
+              </div>
+              <p class="section-note">A busca e a ordenação são processadas pelo servidor.</p>
+            </div>
 
-            <article class="panel eligibility-panel" aria-labelledby="elig-publication-title">
-              <h4 id="elig-publication-title">Publicação</h4>
-              <p class="panel-subtitle">Autorização editorial e de direitos</p>
-              <div class="eligibility-figure" id="elig-publication-figure"></div>
-              <h5>Motivos de bloqueio</h5>
-              <div class="reason-block" id="elig-publication-reasons"></div>
-            </article>
-          </div>
+            <form class="filter-form" id="examples-filter-form" role="search" aria-labelledby="examples-filters-title">
+              <div class="search-row">
+                <label class="field field--search" for="examples-search">
+                  <span class="field-label">Buscar</span>
+                  <input id="examples-search" name="q" type="search" autocomplete="off" spellcheck="false" placeholder="ID, pergunta, resposta, categoria ou área">
+                </label>
+                <button class="button button--primary" type="submit" id="examples-search-button">Buscar</button>
+                <button class="button button--quiet" type="button" id="examples-clear">Limpar filtros</button>
+              </div>
 
-          <p class="section-footnote">A elegibilidade de fontes (campo <code>eligible_for_1a</code>) avalia o direito de uso da fonte. Ela não autoriza automaticamente um exemplo e não substitui os critérios de revisão e publicação.</p>
+              <details class="filter-panel" id="examples-filter-panel">
+                <summary>
+                  <span>Filtros avançados</span>
+                  <span class="filter-count" id="examples-filter-count">0 ativos</span>
+                </summary>
+                <div class="filter-grid" id="examples-filters">
+                  <p class="empty-state">Carregando opções de filtro…</p>
+                </div>
+                <div class="filter-foot">
+                  <label class="field" for="examples-sort">
+                    <span class="field-label">Ordenar por</span>
+                    <select id="examples-sort" name="sort">
+                      <option value="example_id">ID</option>
+                      <option value="category">Categoria</option>
+                      <option value="competency_area">Área de competência</option>
+                      <option value="competency">Competência</option>
+                      <option value="split">Split</option>
+                      <option value="example_status">Estado do exemplo</option>
+                      <option value="publication_decision">Decisão de publicação</option>
+                      <option value="rights_status">Direitos</option>
+                      <option value="license_status">Licença</option>
+                      <option value="editorial">Editorial</option>
+                      <option value="source_count">Quantidade de fontes</option>
+                      <option value="risk_tag_count">Quantidade de risk tags</option>
+                    </select>
+                  </label>
+                  <label class="field" for="examples-order">
+                    <span class="field-label">Direção</span>
+                    <select id="examples-order" name="order">
+                      <option value="asc">Crescente</option>
+                      <option value="desc">Decrescente</option>
+                    </select>
+                  </label>
+                  <label class="field" for="examples-page-size">
+                    <span class="field-label">Por página</span>
+                    <select id="examples-page-size" name="limit">
+                      <option value="10">10</option>
+                      <option value="25" selected>25</option>
+                      <option value="50">50</option>
+                    </select>
+                  </label>
+                  <button class="button button--small" type="button" id="examples-apply">Aplicar filtros</button>
+                </div>
+              </details>
+            </form>
+
+            <div class="list-status" id="examples-status" aria-live="polite"></div>
+
+            <div class="result-bar">
+              <p class="result-count" id="examples-count">—</p>
+              <p class="result-page" id="examples-page-label"></p>
+            </div>
+
+            <div class="table-wrap examples-table-wrap">
+              <table class="data-table examples-table">
+                <caption class="visually-hidden">Lista de exemplos do piloto</caption>
+                <thead>
+                  <tr>
+                    <th scope="col" id="th-id">
+                      <button class="sort-button" type="button" data-sort="example_id">ID</button>
+                    </th>
+                    <th scope="col" id="th-category">
+                      <button class="sort-button" type="button" data-sort="category">Categoria</button>
+                    </th>
+                    <th scope="col" id="th-area">
+                      <button class="sort-button" type="button" data-sort="competency_area">Área</button>
+                    </th>
+                    <th scope="col">Pergunta</th>
+                    <th scope="col">Automática</th>
+                    <th scope="col">Humana</th>
+                    <th scope="col" id="th-editorial">
+                      <button class="sort-button" type="button" data-sort="editorial">Editorial</button>
+                    </th>
+                    <th scope="col">Elegibilidade</th>
+                  </tr>
+                </thead>
+                <tbody id="examples-tbody"></tbody>
+              </table>
+            </div>
+
+            <nav class="pagination" id="examples-pagination" aria-label="Paginação dos exemplos"></nav>
+          </section>
+
+          <footer class="page-footer">
+            <p>AgroEco Curator · leitura local em <code>127.0.0.1</code> · sem escrita na Base de Datasets.</p>
+          </footer>
         </section>
 
-        <section class="section" aria-labelledby="area-c-title">
-          <div class="section-head">
-            <div>
-              <p class="section-kicker">Área C</p>
-              <h3 id="area-c-title">Fontes do catálogo</h3>
-            </div>
-            <p class="section-note">Cobertura do catálogo e uso das fontes pelo piloto.</p>
+        <section class="view" id="view-example" aria-labelledby="view-example-title" hidden>
+          <h2 class="visually-hidden" id="view-example-title">Ficha do exemplo</h2>
+          <div class="detail-toolbar">
+            <a class="back-link" id="detail-back" href="/exemplos" data-internal>← Voltar à lista</a>
+            <nav class="detail-nav" id="detail-nav" aria-label="Navegação entre exemplos"></nav>
           </div>
 
-          <div class="metric-strip metric-strip--five">
-            <div class="metric">
-              <span class="metric-label">No catálogo</span>
-              <strong class="metric-value" id="src-catalog">—</strong>
-            </div>
-            <div class="metric">
-              <span class="metric-label">Usadas no piloto</span>
-              <strong class="metric-value" id="src-used">—</strong>
-            </div>
-            <div class="metric">
-              <span class="metric-label">Não utilizadas</span>
-              <strong class="metric-value" id="src-unused">—</strong>
-            </div>
-            <div class="metric">
-              <span class="metric-label">Elegíveis para 1A</span>
-              <strong class="metric-value" id="src-eligible">—</strong>
-            </div>
-            <div class="metric">
-              <span class="metric-label">Não elegíveis para 1A</span>
-              <strong class="metric-value" id="src-ineligible">—</strong>
-            </div>
-          </div>
+          <div class="list-status" id="detail-status" aria-live="polite"></div>
+          <div id="example-content" aria-busy="false"></div>
 
-          <div class="panel-grid">
-            <article class="panel" aria-labelledby="sources-used-title">
-              <h4 id="sources-used-title">Uso no piloto</h4>
-              <div class="chart-block" id="sources-used-chart"></div>
-            </article>
-            <article class="panel" aria-labelledby="sources-eligible-title">
-              <h4 id="sources-eligible-title">Elegibilidade das fontes</h4>
-              <div class="chart-block" id="sources-eligible-chart"></div>
-            </article>
-          </div>
-
-          <p class="section-footnote" id="sources-footnote"></p>
+          <footer class="page-footer">
+            <p>AgroEco Curator · leitura local em <code>127.0.0.1</code> · sem escrita na Base de Datasets.</p>
+          </footer>
         </section>
-
-        <section class="section" aria-labelledby="area-d-title">
-          <div class="section-head">
-            <div>
-              <p class="section-kicker">Área D</p>
-              <h3 id="area-d-title">Integridade do snapshot</h3>
-            </div>
-            <p class="section-note">Cada verificação é exibida com seu resultado real. O que não foi verificado não é apresentado como verificado.</p>
-          </div>
-
-          <div class="integrity-overview">
-            <div>
-              <span class="metric-label">Situação geral</span>
-              <div id="integrity-overall"></div>
-            </div>
-            <p class="section-note" id="integrity-overall-note"></p>
-          </div>
-
-          <div class="table-wrap">
-            <table class="data-table">
-              <caption class="visually-hidden">Verificações de integridade do snapshot</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Verificação</th>
-                  <th scope="col">Situação</th>
-                  <th scope="col">Detalhe</th>
-                </tr>
-              </thead>
-              <tbody id="integrity-checks-body"></tbody>
-            </table>
-          </div>
-
-          <div class="panel-grid">
-            <article class="panel" aria-labelledby="integrity-warnings-title">
-              <h4 id="integrity-warnings-title">Avisos e divergências</h4>
-              <div class="list-block" id="integrity-warnings"></div>
-            </article>
-            <article class="panel" aria-labelledby="integrity-manifest-title">
-              <h4 id="integrity-manifest-title">Arquivos fora do manifesto</h4>
-              <div class="list-block" id="integrity-manifest"></div>
-            </article>
-          </div>
-        </section>
-
-        <section class="section" aria-labelledby="area-e-title">
-          <div class="section-head">
-            <div>
-              <p class="section-kicker">Área E</p>
-              <h3 id="area-e-title">Pendências importantes</h3>
-            </div>
-            <p class="section-note">Sinais disponíveis na API para orientar a inspeção posterior.</p>
-          </div>
-
-          <div class="pending-block" id="pending-list"></div>
-          <p class="section-footnote">A inspeção detalhada de cada pendência será habilitada na Fase 3B.</p>
-        </section>
-
-        <footer class="page-footer">
-          <p>AgroEco Curator · leitura local em <code>127.0.0.1</code> · sem escrita na Base de Datasets.</p>
-        </footer>
       </main>
     </div>
   </div>
