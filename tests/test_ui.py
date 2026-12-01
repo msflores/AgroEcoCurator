@@ -563,6 +563,21 @@ class RealBaseUiTest(unittest.TestCase):
             self.assertIn("text/html", headers["content-type"])
             self.assertIn("AgroEco Curator", html)
 
+            for path in ("/exemplos", "/exemplos/EX011", "/exemplos/"):
+                status, headers, page, _ = request("GET", path)
+                self.assertEqual(status, 200, path)
+                self.assertIn("text/html", headers["content-type"], path)
+                self.assertIn("AgroEco Curator", page, path)
+
+            status, _, _, examples = request("GET", "/api/examples?limit=2")
+            self.assertEqual(status, 200)
+            self.assertEqual(examples["data"]["total"], 60)
+            self.assertEqual(len(examples["data"]["items"]), 2)
+            status, _, _, detail = request("GET", "/api/examples/EX011")
+            self.assertEqual(status, 200)
+            self.assertEqual(detail["data"]["example_id"], "EX011")
+            self.assertEqual(len(detail["data"]["review"]["dimensions"]), 6)
+
             for asset in ("/ui/styles.css", "/ui/app.js", "/ui/favicon.svg"):
                 status, _, _, _ = request("GET", asset)
                 self.assertEqual(status, 200, asset)
