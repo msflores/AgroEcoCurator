@@ -400,7 +400,8 @@ class UiTestCase(unittest.TestCase):
         self.assertIn('id="conteudo"', html)
         self.assertIn('tabindex="-1"', html)
         self.assertIn('aria-current="page"', html)
-        self.assertIn('aria-disabled="true"', html)
+        for nav in ("overview", "examples", "sources", "integrity"):
+            self.assertIn('data-nav="' + nav + '"', html)
         self.assertIn('aria-live="polite"', html)
         self.assertIn('aria-label="Navegação principal"', html)
         self.assertIn('type="button"', html)

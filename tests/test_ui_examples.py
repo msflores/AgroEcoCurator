@@ -349,14 +349,17 @@ class ExamplesUiSourceTest(unittest.TestCase):
         cls.css = (UI_ROOT / "styles.css").read_text(encoding="utf-8")
         cls.script = (UI_ROOT / "app.js").read_text(encoding="utf-8")
 
-    def test_navigation_activates_examples_and_keeps_later_areas_disabled(self) -> None:
+    def test_navigation_activates_all_areas(self) -> None:
         self.assertIn('href="/exemplos"', self.html)
         self.assertIn('data-nav="examples"', self.html)
-        self.assertIn("Exemplos", self.html)
-        for label in ("Fontes", "Integridade"):
+        self.assertIn('href="/fontes"', self.html)
+        self.assertIn('data-nav="sources"', self.html)
+        self.assertIn('href="/integridade"', self.html)
+        self.assertIn('data-nav="integrity"', self.html)
+        for label in ("Exemplos", "Fontes", "Integridade"):
             self.assertIn(label, self.html)
-        self.assertGreaterEqual(self.html.count('aria-disabled="true"'), 2)
-        self.assertIn("Fase 3B.2", self.html)
+        self.assertNotIn("Fase 3B.2", self.html)
+        self.assertNotIn('aria-disabled="true"', self.html)
 
     def test_list_uses_server_side_search_filter_sort_and_pagination(self) -> None:
         for key in (
