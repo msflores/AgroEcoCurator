@@ -426,6 +426,19 @@ class ExamplesUiSourceTest(unittest.TestCase):
         self.assertIn("Risk tags sugeridas não são apresentadas como decisões aprovadas", self.script)
         self.assertNotIn("suggested_risk_tags", self.script)
 
+    def test_automated_pass_is_not_presented_as_human_approval(self) -> None:
+        self.assertIn('automated_pass: "Passou no automático"', self.script)
+        self.assertIn('flag: "Sinalizado pelo automático"', self.script)
+        self.assertIn('not_applicable: "Não aplicável"', self.script)
+        self.assertNotIn("Automatizada aprovada", self.script)
+        self.assertNotIn("Automatizada aprovado", self.script)
+        self.assertNotIn("Aprovação automática", self.script)
+
+        # A decisão editorial é outro conceito e continua rotulada como aprovada.
+        self.assertIn('approved: "Aprovado"', self.script)
+        self.assertIn('needs_human: "Aguarda revisão humana"', self.script)
+        self.assertIn('human_approved: "Aprovação humana"', self.script)
+
     def test_navigation_preserves_list_context(self) -> None:
         for token in (
             "LIST_CONTEXT_KEYS",

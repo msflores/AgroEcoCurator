@@ -56,10 +56,11 @@ O cabeçalho exibe:
   humana, decisão de publicação e problemas de integridade, usando apenas
   campos presentes na API.
 
-Conceitos permanecem separados: `automated_pass` é avaliação automatizada;
-`human.status = pending` é revisão humana dimensional; `human_review` é decisão
-editorial; elegibilidade é autorização de uso. `content.status = validated` é
-rotulado como **Correspondência confirmada**.
+Conceitos permanecem separados: `automated_pass` é avaliação automatizada e
+aparece como **Passou no automático**; `flag` aparece como **Sinalizado pelo
+automático**; `human.status = pending` é revisão humana dimensional;
+`human_review` é decisão editorial; elegibilidade é autorização de uso.
+`content.status = validated` é rotulado como **Correspondência confirmada**.
 
 ## Exemplos (Fase 3B.1)
 
@@ -105,8 +106,9 @@ A rota `/exemplos/<id>` abre a ficha completa, dividida em áreas A–G:
   mostra avaliação automatizada, revisão humana e estado efetivo; ao abrir,
   cada camada aparece em uma coluna própria, com ferramenta/modelo/versão/
   evidência automatizada, revisor/data/nota humana e estado efetivo calculado
-  pelo motor oficial. `automated_pass` nunca é apresentado como aprovação
-  humana.
+  pelo motor oficial. `automated_pass` aparece como **Passou no automático** e
+  nunca como aprovação humana; `flag` aparece como **Sinalizado pelo
+  automático**.
 - **Área D — Revisão editorial:** `human_review`, `example_status` e notas
   editoriais, com aviso explícito de que aprovação editorial não é aprovação
   dimensional.

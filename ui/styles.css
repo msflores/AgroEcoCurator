@@ -2313,6 +2313,15 @@ body.is-loading #integrity-checks-body {
   height: 5px;
 }
 
+/* Em tabelas compactas, os rótulos longos podem quebrar para não alargar a
+   tabela nem empurrar as colunas de estado para fora da área visível. */
+.examples-table .badge--small,
+.provenance-table .badge--small {
+  white-space: normal;
+  text-align: left;
+  line-height: 1.3;
+}
+
 @media (max-width: 1180px) {
   .record-layout {
     grid-template-columns: minmax(0, 1fr) 350px;

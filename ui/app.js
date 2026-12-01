@@ -137,7 +137,7 @@ const dateTimeFormatter = new Intl.DateTimeFormat("pt-BR", {
 
 const AUTOMATED_LABELS = {
   pass: "Passou (automatizada)",
-  flag: "Sinalizado (automatizada)",
+  flag: "Sinalizado pelo automático",
   not_applicable: "Não aplicável"
 };
 
@@ -183,7 +183,7 @@ const INTEGRITY_LABELS = {
 
 const AUTOMATED_SHORT_LABELS = {
   pass: "Passou",
-  flag: "Sinalizado",
+  flag: "Sinalizado pelo automático",
   not_applicable: "Não aplicável"
 };
 
@@ -197,7 +197,7 @@ const HUMAN_SHORT_LABELS = {
 };
 
 const EFFECTIVE_LABELS = {
-  automated_pass: "Automatizada aprovada",
+  automated_pass: "Passou no automático",
   needs_human: "Aguarda revisão humana",
   not_applicable: "Não aplicável",
   human_approved: "Aprovação humana",
