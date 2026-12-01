@@ -1,13 +1,13 @@
-# Interface local (Fases 3A e 3B.1)
+# Interface local (Fases 3A, 3B.1 e 3B.2)
 
 A interface do AgroEco Curator é uma aplicação estática em `ui/`, servida pelo
 mesmo processo da API em `http://127.0.0.1:8765/`. Ela não acessa a Base de
 Datasets: todos os dados vêm dos endpoints `/api/...` na mesma origem.
 
-A Fase 3A entregou a Visão geral e o fluxo de recarga. A Fase 3B.1 acrescenta a
-lista pesquisável de exemplos e a ficha individual completa, ambas estritamente
-somente leitura. O catálogo funcional de fontes e a área dedicada de
-integridade continuam fora desta subfase.
+A Fase 3A entregou a Visão geral e o fluxo de recarga. A Fase 3B.1 acrescentou a
+lista pesquisável de exemplos e a ficha individual completa. A Fase 3B.2
+completa a experiência com o catálogo de fontes e a área dedicada de
+integridade. Toda a interface permanece estritamente somente leitura.
 
 ## Navegação
 
@@ -15,8 +15,8 @@ integridade continuam fora desta subfase.
 | --- | --- |
 | **Visão geral** | Implementado na Fase 3A. |
 | **Exemplos** | Implementado na Fase 3B.1 (lista, busca, filtros e ficha). |
-| **Fontes** | Marcado como Fase 3B.2; não simula funcionalidade. |
-| **Integridade** | Marcado como Fase 3B.2; o resumo continua na Visão geral. |
+| **Fontes** | Implementado na Fase 3B.2 (catálogo, busca, filtros e ficha). |
+| **Integridade** | Implementado na Fase 3B.2 (checks, divergências, manifesto e quarentena). |
 
 O layout é desktop primeiro: barra lateral fixa, cabeçalho do dataset fixo no
 topo e conteúdo em coluna central. Em telas menores, a navegação vira uma
@@ -144,6 +144,88 @@ e dimensões, e coluna secundária para metadados, elegibilidade e direitos. As
 dimensões são compactas e expansíveis, sem gráficos decorativos. Em telas
 menores, as colunas se empilham e os controles continuam utilizáveis.
 
+## Fontes (Fase 3B.2)
+
+### Catálogo pesquisável
+
+A rota `/fontes` apresenta os indicadores do catálogo, a busca e a tabela
+paginada. Busca, filtros, ordenação e paginação são resolvidos pelo servidor em
+`GET /api/sources`; a interface não filtra nem reordena em memória.
+
+- **Indicadores:** total no catálogo, usadas no piloto, não utilizadas,
+  elegíveis para 1A e não elegíveis para 1A, vindos de `/api/summary`.
+- **Busca:** campo `q`, aplicado pelo servidor a ID, título, autoria,
+  instituição, ano, tipo, idioma, licença, direitos e tópicos.
+- **Filtros:** tipo, direitos, elegibilidade 1A, uso no piloto, instituição,
+  idioma e tópico. As opções derivam das fontes efetivamente retornadas pela
+  API; nenhum valor é inventado.
+- **Painel compacto:** filtros expansíveis, contador de filtros ativos e botão
+  **Limpar filtros**.
+- **Tabela:** ID, título, tipo, autoridade, ano, direitos, elegibilidade 1A e uso
+  no piloto. Cabeçalhos ordenáveis usam `aria-sort`; a ordem é do servidor.
+- **Paginação:** 10, 25 ou 50 por página (padrão 25).
+- **Estados distintos:** resultado vazio, consulta recusada (`400`) e falha de
+  comunicação exibem mensagens diferentes.
+- **Nota de conceito:** a elegibilidade da fonte (`eligible_for_1a`) não
+  autoriza automaticamente um exemplo.
+
+Os indicadores usam `/api/summary`; as opções de filtro usam uma consulta de
+referência `GET /api/sources?limit=200`. Quando o catálogo exceder essa amostra,
+a nota da tela informa a limitação, enquanto o total continua sendo o da API.
+
+### Ficha individual da fonte
+
+A rota `/fontes/<id>` consome `GET /api/sources/{id}` e apresenta:
+
+- identificação: ID, título, tipo, autoria, instituição, ano, idioma e tópicos;
+- URL pública das referências dos exemplos somente quando ela traz
+  `http`/`https`; links externos usam `rel="noopener noreferrer"` e abrem em
+  nova aba;
+- direitos declarados, licença declarada, base de direitos e restrições, com
+  aviso de que se trata de informação do catálogo, não de parecer jurídico;
+- elegibilidade 1A da fonte, uso no piloto, quantidade de exemplos relacionados
+  e resultado do recálculo de elegibilidade;
+- exemplos relacionados clicáveis, com prévia da pergunta, páginas e situação
+  de correspondência do conteúdo.
+
+`original_ref` não é exposto, nem caminhos absolutos. PDFs e trechos protegidos
+não são abertos, listados ou servidos. A ficha diferencia explicitamente:
+existir no catálogo, ser usada por um exemplo, ser elegível para 1A e a
+elegibilidade do exemplo relacionado — conceitos que não são equivalentes.
+
+## Integridade (Fase 3B.2)
+
+A rota `/integridade` consome `GET /api/integrity`, `GET /api/meta` e
+`GET /api/summary`. A interface não refaz verificações: apenas renderiza os
+resultados do backend.
+
+- **Identificação do snapshot:** commit, branch, alterações locais, versão das
+  regras, `snapshot_id`, horário da carga, estado geral, snapshot degradado e
+  estado da última recarga, coerentes com o cabeçalho global.
+- **Resumo:** verificações concluídas, verificações em atenção, divergências,
+  itens não verificados (incluindo arquivos fora do manifesto e checks sem
+  resultado), avisos do backend e registros em quarentena.
+- **Estados:** **Verificado**, **Atenção**, **Divergência** e
+  **Não verificado** permanecem distintos. Verificação parcial não é apresentada
+  como integralmente concluída.
+- **Tabela de checks:** correspondência de IDs, hashes de conteúdo, hashes
+  dimensionais, estado efetivo, elegibilidade dos exemplos, direitos agregados,
+  catálogo de fontes, manifesto e prompts canônicos. Cada linha mostra situação,
+  quantidade verificada, divergentes/não verificados e explicação.
+- **Divergências:** quando a API as disponibiliza, podem ser expandidas por
+  verificação, com ID, dimensão, tipo, situação e motivo. IDs de exemplo abrem
+  `/exemplos/<id>`; IDs de fonte abrem `/fontes/<id>`.
+- **Quarentena:** registros separados, com motivos e link para a ficha.
+- **Manifesto:** três situações distintas — arquivos cobertos e verificados,
+  arquivos existentes fora da cobertura e arquivos ausentes/divergentes. Os
+  arquivos fora do manifesto são marcados como **fora da cobertura · não
+  verificado**; não são chamados de corrompidos nem de verificados.
+- **Avisos e observações:** exibidos como retornados, sem converter aviso em
+  erro nem esconder divergência.
+- **Limites:** a Base permanece a fonte da verdade; o Curator é somente leitura;
+  as verificações não implicam aprovação humana ou jurídica; integridade
+  técnica não significa correção agronômica; nenhum arquivo original é alterado.
+
 ## Endpoints consumidos
 
 | Endpoint | Uso |
@@ -154,12 +236,16 @@ menores, as colunas se empilham e os controles continuam utilizáveis.
 | `GET /api/integrity` | Checks, divergências, avisos, manifesto e quarentena. |
 | `GET /api/examples` | Lista, busca, filtros, ordenação e paginação das prévias. |
 | `GET /api/examples/{id}` | Ficha completa de um exemplo. |
+| `GET /api/sources` | Lista, busca, filtros, ordenação e paginação do catálogo. |
+| `GET /api/sources/{id}` | Ficha da fonte e exemplos relacionados. |
 | `GET /api/reload-token` | Token CSRF do processo antes da recarga. |
 | `POST /api/reload` | Recarga real com `X-AgroEco-Reload`. |
 
 Os quatro endpoints da Visão geral são buscados em paralelo; se retornarem
 snapshots diferentes, a interface tenta uma vez novamente e então mostra erro.
-A lista e a ficha usam exclusivamente `/api/examples`.
+Exemplos, Fontes e Integridade usam exclusivamente seus endpoints de leitura;
+cada área mantém estado próprio, de modo que uma falha em uma consulta não
+apaga as informações já carregadas em outra.
 
 ## Recarga
 
@@ -193,6 +279,34 @@ A lista e a ficha usam exclusivamente `/api/examples`.
   directory listing, bloqueando traversal codificado e escape por symlink.
 - A interface de exemplos é estritamente somente leitura: não há botões de
   aprovar, rejeitar, corrigir, resolver risco, salvar nota ou editar.
+
+## Capturas de tela — Fase 3B.2
+
+![Catálogo de fontes](screenshots/phase3b2/01-catalogo-fontes.png)
+
+![Catálogo completo com tabela e paginação](screenshots/phase3b2/02-catalogo-fontes-completo.png)
+
+![Filtros ativos no catálogo](screenshots/phase3b2/03-catalogo-filtros-ativos.png)
+
+![Ficha da fonte PDF-092 com exemplos relacionados](screenshots/phase3b2/04-ficha-fonte-pdf092.png)
+
+![Ficha de fonte com direitos pendentes](screenshots/phase3b2/05-ficha-fonte-direitos-pendentes.png)
+
+![Navegação da fonte para o exemplo](screenshots/phase3b2/06-fonte-para-exemplo.png)
+
+![Navegação do exemplo para a fonte](screenshots/phase3b2/07-exemplo-para-fonte.png)
+
+![Integridade do snapshot](screenshots/phase3b2/08-integridade-topo.png)
+
+![Integridade completa: checks, divergências, manifesto e segurança](screenshots/phase3b2/09-integridade-completa.png)
+
+![Arquivos existentes fora da cobertura do manifesto](screenshots/phase3b2/10-integridade-arquivos-fora-manifesto.png)
+
+![Catálogo sem resultados](screenshots/phase3b2/11-catalogo-vazio.png)
+
+![Catálogo em layout estreito](screenshots/phase3b2/12-catalogo-estreito.png)
+
+![Integridade em layout estreito](screenshots/phase3b2/13-integridade-estreita.png)
 
 ## Capturas de tela — Fase 3B.1
 
@@ -240,10 +354,10 @@ A lista e a ficha usam exclusivamente `/api/examples`.
 
 ## Fora do escopo desta entrega
 
-Catálogo funcional de fontes, área dedicada de integridade, edição, aprovação,
-correção, resolução de risco, escrita na Base, exportação, autenticação, banco
-de dados, LLMs e processamento documental.
+Edição, aprovação, correção, resolução de risco ou divergência, alteração de
+direitos ou elegibilidade, escrita na Base, exportação, autenticação, banco de
+dados, LLMs e processamento documental.
 
-A lista e a ficha não recalculam elegibilidade, hashes ou estados efetivos:
-esses valores vêm sempre da API. As action buttons de recarga continuam sendo a
-única escrita da aplicação e operam apenas sobre o snapshot em memória.
+Nenhuma tela recalcula elegibilidade, hashes ou estados efetivos: esses valores
+vêm sempre da API. O botão de recarga continua sendo a única escrita da
+aplicação e opera apenas sobre o snapshot em memória, sem alterar a Base.

@@ -5,9 +5,10 @@ A Fase 1 carrega a Base, relaciona exemplos e avaliações, confere hashes e
 integridade, monta um snapshot em memória e apresenta um diagnóstico pelo
 terminal. A Fase 2 expõe esse snapshot por uma **API HTTP local somente
 leitura**, com recarga manual. A Fase 3A acrescentou a **interface visual
-local** com o dashboard da Visão geral; a Fase 3B.1 acrescenta a **lista
-pesquisável de exemplos** e a **ficha individual completa**, ambas consumindo
-exclusivamente essa API.
+local** com o dashboard da Visão geral; a Fase 3B.1 acrescentou a **lista
+pesquisável de exemplos** e a **ficha individual completa**; a Fase 3B.2
+completa a experiência com o **catálogo de fontes** e a **área de
+integridade**, todas consumindo exclusivamente essa API.
 
 > Não há banco de dados, escrita, edição, aprovação, PDFs ou trechos
 > protegidos. A interface e a API servem exclusivamente o snapshot já carregado.
@@ -47,16 +48,16 @@ agroeco-curator/
 │   ├── rules_bridge.py        # importação controlada de schema_rules.py
 │   └── serializers.py         # allowlists e envelopes JSON
 ├── ui/
-│   ├── index.html             # estrutura da aplicação, Visão geral e Exemplos
+│   ├── index.html             # estrutura da aplicação e navegação principal
 │   ├── styles.css             # sistema visual e responsividade
-│   ├── app.js                 # rotas, consumo da API, lista, ficha e recarga
+│   ├── app.js                 # rotas, consumo da API, listas, fichas e recarga
 │   └── favicon.svg            # ícone local
 ├── docs/
 │   ├── API.md                 # rotas, parâmetros, segurança e recarga
 │   ├── ARCHITECTURE.md        # decisões e fluxo de carga/API/interface
 │   ├── READ_CONTRACT.md       # contrato de leitura da Base
 │   ├── UI.md                  # navegação, áreas, recarga e capturas
-│   └── screenshots/           # capturas das Fases 3A e 3B.1
+│   └── screenshots/           # capturas das Fases 3A, 3B.1 e 3B.2
 └── tests/                     # testes com unittest
 ```
 
@@ -143,36 +144,43 @@ Rotas principais: `/` e `/exemplos` (interface), `/exemplos/{id}` (ficha),
 Consulte [`docs/API.md`](docs/API.md) para parâmetros, envelopes, filtros,
 códigos HTTP e exemplos.
 
-## Interface local (Fases 3A e 3B.1)
+## Interface local (Fases 3A, 3B.1 e 3B.2)
 
 A interface é uma aplicação estática em HTML, CSS e JavaScript, sem frameworks,
 sem Node, sem CDN e sem dependências externas.
 
 - **Visão geral** consome `/api/health`, `/api/meta`, `/api/summary` e
   `/api/integrity`.
-- **Exemplos** está implementado: lista com busca, filtros, ordenação e
-  paginação no servidor; ficha individual com pergunta/resposta, metadados,
-  seis dimensões, revisão editorial, elegibilidade, direitos/risco e
+- **Exemplos** oferece lista com busca, filtros, ordenação e paginação no
+  servidor, além da ficha individual com pergunta/resposta, metadados, seis
+  dimensões, revisão editorial, elegibilidade, direitos/risco e
   proveniência/integridade.
-- **Fontes** e **Integridade** seguem marcados como Fase 3B.2 e não simulam
-  funcionalidade.
-- A lista nunca carrega textos integrais; a ficha preserva papéis e ordem de
-  `prompt`/`completion`.
+- **Fontes** apresenta o catálogo completo com busca, filtros, ordenação,
+  paginação, indicadores de uso/elegibilidade e ficha individual com exemplos
+  relacionados. A elegibilidade da fonte não é a elegibilidade do exemplo.
+- **Integridade** apresenta a identificação do snapshot, o resumo dos checks,
+  divergências por registro/dimensão, quarentena, avisos e a cobertura do
+  manifesto, distinguindo arquivos verificados, fora da cobertura e ausentes.
+- A lista de exemplos nunca carrega textos integrais; a ficha preserva papéis e
+  ordem de `prompt`/`completion`.
 - `automated_pass`, revisão humana dimensional, decisão editorial, elegibilidade
   e correspondência de hashes permanecem visualmente separados.
-- URLs diretas `/exemplos` e `/exemplos/<id>`; anterior/próximo preservam busca,
-  filtros, ordenação e página, e o retorno destaca a linha inspecionada.
+- URLs diretas `/exemplos`, `/exemplos/<id>`, `/fontes`, `/fontes/<id>` e
+  `/integridade`; os contextos de lista preservam busca, filtros, ordenação e
+  página, e o retorno destaca a linha inspecionada.
 - O cabeçalho exibe commit curto da Base, versão das regras, snapshot, última
   carga, última recarga, estado da aplicação e o botão de recarga real.
 - As áreas da Visão geral separam avaliação automatizada, revisão humana
   dimensional, decisão editorial e elegibilidade.
-- A Área D distingue **Verificado**, **Atenção**, **Divergência** e
+- A interface distingue **Verificado**, **Atenção**, **Divergência** e
   **Não verificado**, sem promover dados não verificados.
 - A interface é responsiva (desktop primeiro) e mantém navegação por teclado,
   foco visível, `aria-live` para avisos e estado de carregamento/erro.
-- Não há botões de aprovar, rejeitar, corrigir, resolver risco ou salvar.
+- Não há botões de aprovar, rejeitar, corrigir, resolver risco, editar fonte ou
+  salvar metadados.
 
-O servidor entrega somente `/` e arquivos sob `ui/`, com allowlist de extensões
+O servidor entrega somente `/`, as páginas diretas do Curator e arquivos sob
+`ui/`, com allowlist de extensões
 e MIME, sem directory listing, bloqueando traversal codificado e escape por
 symlink. A CSP da interface permite apenas recursos da própria origem; as
 respostas da API continuam com `default-src 'none'`.
@@ -194,7 +202,11 @@ inline/`innerHTML`, contrato do dashboard, acessibilidade e o fluxo real de
 recarga (sucesso, 422 e 429). `tests/test_ui_examples.py` cobre as rotas
 `/exemplos`, a lista com busca/filtros/ordenação/paginação, a ficha completa,
 navegação com contexto, quarentena e divergência de hash, ausência de escrita,
-XSS e o contrato responsivo.
+XSS e o contrato responsivo. `tests/test_ui_sources_integrity.py` cobre as rotas
+`/fontes` e `/integridade`, busca/filtros/ordenação/paginação de fontes, ficha
+da fonte, exemplos relacionados, separação entre direitos/uso/elegibilidade,
+URLs públicas restritas, checks, divergências, quarentena, manifesto e arquivos
+fora da cobertura, além de segurança e ausência de escrita.
 
 ## Garantias
 

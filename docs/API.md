@@ -82,6 +82,9 @@ respostas são JSON, com `Cache-Control: no-store`; não há
 | GET | `/` | Página principal da interface (`ui/index.html`). |
 | GET | `/exemplos` | Lista pesquisável de exemplos (mesmo `ui/index.html`). |
 | GET | `/exemplos/{example_id}` | Ficha individual de exemplo (mesmo `ui/index.html`). |
+| GET | `/fontes` | Catálogo pesquisável de fontes (mesmo `ui/index.html`). |
+| GET | `/fontes/{source_id}` | Ficha individual de fonte (mesmo `ui/index.html`). |
+| GET | `/integridade` | Área de integridade do snapshot (mesmo `ui/index.html`). |
 | GET | `/ui/<arquivo>` | CSS, JS e ícone locais, confinados a `ui/`. |
 | GET | `/api/health` | Estado do servidor, snapshot, commit, regras e recarga. |
 | GET | `/api/meta` | Metadados do snapshot, Git, prompts e segurança da recarga. |

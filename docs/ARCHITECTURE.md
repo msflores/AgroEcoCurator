@@ -6,8 +6,9 @@ O projeto tem três camadas:
    leitura/validação dos JSONL, snapshot em memória e diagnóstico CLI.
 2. **API HTTP local** (Fase 2): serve exclusivamente o snapshot, com consultas
    filtradas e recarga manual atômica.
-3. **Interface visual local** (Fase 3A): aplicação estática em `ui/` que
-   consome a API na mesma origem para apresentar a Visão geral.
+3. **Interface visual local** (Fases 3A–3B.2): aplicação estática em `ui/` que
+   consome a API na mesma origem para apresentar Visão geral, Exemplos, Fontes e
+   Integridade.
 
 Não há banco de dados nem escrita na Base. A interface não acessa arquivos da
 Base: todo dado exibido vem da API.
@@ -72,6 +73,8 @@ ui/index.html + ui/styles.css + ui/app.js
         ├── GET /api/meta
         ├── GET /api/summary
         ├── GET /api/integrity
+        ├── GET /api/examples e /api/examples/{id}
+        ├── GET /api/sources e /api/sources/{id}
         ├── renderização explícita (createElement + textContent)
         └── botão Recarregar dados
               ├── GET /api/reload-token
@@ -81,8 +84,16 @@ ui/index.html + ui/styles.css + ui/app.js
 
 A interface não recalcula regras. Ela apenas apresenta os campos já
 serializados pela API, mantendo separados avaliação automatizada, revisão
-humana dimensional, decisão editorial e elegibilidade. `content.status =
-validated` é rotulado como **Correspondência confirmada**.
+humana dimensional, decisão editorial, elegibilidade do exemplo, elegibilidade
+da fonte e uso no piloto. `content.status = validated` é rotulado como
+**Correspondência confirmada**.
+
+As páginas diretas `/exemplos`, `/exemplos/<id>`, `/fontes`, `/fontes/<id>` e
+`/integridade` são servidas pelo mesmo `ui/index.html`; o roteamento no
+navegador lê apenas `window.location` e nunca acessa arquivos da Base. Busca,
+filtros, ordenação e paginação de exemplos e fontes são resolvidos pelos
+endpoints da API. A tela de Integridade apenas renderiza `GET /api/integrity`,
+`GET /api/meta` e `GET /api/summary`, sem refazer verificações.
 
 ## Módulos
 
@@ -102,9 +113,9 @@ validated` é rotulado como **Correspondência confirmada**.
 | `query.py` | Parsing de parâmetros, busca, filtros, ordenação e paginação. |
 | `serializers.py` | Serializadores com allowlists, integridade por registro e envelopes. |
 | `api.py` | Servidor HTTP, rotas, CSRF, validação de origem, respostas de erro e entrega estática confinada a `ui/`. |
-| `ui/index.html` | Estrutura semântica da aplicação, navegação e áreas A–E. |
+| `ui/index.html` | Estrutura semântica da aplicação, navegação e views de Visão geral, Exemplos, Fontes e Integridade. |
 | `ui/styles.css` | Sistema visual, estados, tabelas, foco visível e responsividade. |
-| `ui/app.js` | Consumo dos endpoints, renderização com `textContent` e recarga real. |
+| `ui/app.js` | Rotas, consumo dos endpoints, listas, fichas, integridade, renderização com `textContent` e recarga real. |
 
 ## Snapshot em memória
 
@@ -144,10 +155,13 @@ troca a referência do `SnapshotProvider` em uma seção crítica.
   obtido em `GET /api/reload-token`.
 - Corpo da recarga limitado a 1024 bytes; corpo, query e caminho extra são
   rejeitados.
-- Estáticos: `/` entrega `ui/index.html`; `/ui/*` aceita apenas extensões e
-  MIME conhecidos; não há directory listing; NUL, barra invertida, caminho
-  absoluto, segmentos vazios/`.`/`..`, traversal codificado e escape por
-  symlink são rejeitados.
+- Estáticos: `/` e as páginas diretas do Curator entregam `ui/index.html`;
+  `/ui/*` aceita apenas extensões e MIME conhecidos; não há directory listing;
+  NUL, barra invertida, caminho absoluto, segmentos vazios/`.`/`..`, traversal
+  codificado e escape por symlink são rejeitados. IDs de exemplo e fonte são
+  validados pelo mesmo allowlist.
+- Nenhum PDF, arquivo de `data/review/excerpts/` ou caminho absoluto da Base é
+  aberto, listado, servido ou exposto pela interface.
 - Respostas com `no-store`, `nosniff`, CSP restritiva, `DENY` de frame e
   políticas de origem cruzada.
 - A CSP da interface usa `default-src 'self'` (sem `unsafe-inline`); as
@@ -188,5 +202,11 @@ troca a referência do `SnapshotProvider` em uma seção crítica.
   symlinks, ausência de recursos externos/scripts inline/`innerHTML`, contrato
   do dashboard, acessibilidade e fluxo real de recarga (sucesso, 422 e 429),
   inclusive contra a Base real.
+- `tests/test_ui_examples.py` cobre as rotas de exemplos, lista, ficha,
+  contexto de navegação, quarentena e divergência de hash.
+- `tests/test_ui_sources_integrity.py` cobre as rotas de fontes e integridade,
+  busca/filtros/ordenação/paginação, ficha da fonte, exemplos relacionados,
+  URLs públicas, checks, divergências, quarentena, manifesto, arquivos fora da
+  cobertura, snapshot degradado e ausência de escrita/acesso a documentos.
 - `tests/test_real_dataset.py` e `RealBaseApiTest`/`RealBaseUiTest` executam
   contra a Base real e comparam tamanho/mtime/hash antes e depois.
