@@ -638,6 +638,22 @@ class ApiTestCase(unittest.TestCase):
             self.assertEqual(handle.snapshot_id, 2)
             self.assertEqual(handle.snapshot.loaded_at, second.loaded_at)
 
+    def test_does_not_serve_pdfs_or_excerpts(self) -> None:
+        for path in (
+            "/data/legislacao/portaria_mapa_52_2021.pdf",
+            "/data/review/excerpts/qualquer.txt",
+            "/data/pilot_1c/examples_draft.jsonl",
+            "/prompts/system_agroeco_v0.2.md",
+        ):
+            status, _, payload = self.get_json(path)
+            self.assertEqual(status, 404, path)
+            self.assertEqual(payload["error"]["code"], "not_found")
+
+        status, _, payload = self.get_json("/api/sources/PDF-001")
+        self.assertEqual(status, 200)
+        self.assertNotIn("original_ref", json.dumps(payload))
+        self.assertNotIn(".pdf", json.dumps(payload["data"]).lower())
+
     def test_api_does_not_write_fixture_files(self) -> None:
         before = tree_state(self.root)
         self.get_json("/api/health")
