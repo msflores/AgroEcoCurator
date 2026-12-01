@@ -10,6 +10,7 @@ import re
 import sys
 from dataclasses import replace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from typing import Any
 from urllib.parse import unquote, urlsplit
 
@@ -59,6 +60,31 @@ BIND_HOST = "127.0.0.1"
 DEFAULT_PORT = 8765
 MAX_RELOAD_BODY = 1024
 ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+UI_ROOT = PROJECT_ROOT / "ui"
+STATIC_MIME = {
+    ".html": "text/html; charset=utf-8",
+    ".css": "text/css; charset=utf-8",
+    ".js": "text/javascript; charset=utf-8",
+    ".svg": "image/svg+xml",
+    ".png": "image/png",
+    ".ico": "image/x-icon",
+    ".webmanifest": "application/manifest+json",
+}
+UI_CSP = (
+    "default-src 'self'; "
+    "base-uri 'none'; "
+    "form-action 'none'; "
+    "frame-ancestors 'none'; "
+    "object-src 'none'; "
+    "script-src 'self'; "
+    "style-src 'self'; "
+    "img-src 'self'; "
+    "font-src 'self'; "
+    "connect-src 'self'; "
+    "manifest-src 'self'"
+)
 
 
 class ApiError(Exception):
@@ -138,6 +164,10 @@ class ApiHandler(BaseHTTPRequestHandler):
                 self._handle_reload(parsed)
                 return
 
+            if route == "static":
+                self._respond_static(value)
+                return
+
             if route in {"health", "meta", "summary", "integrity", "example_detail", "source_detail", "reload_token"}:
                 if parsed.query:
                     raise ApiError(
@@ -208,6 +238,10 @@ class ApiHandler(BaseHTTPRequestHandler):
             return "reload_token", "", {"GET", "HEAD"}
         if path == "/api/reload" or path.startswith("/api/reload/"):
             return "reload", "", {"POST"}
+        if path == "/":
+            return "static", "index.html", {"GET", "HEAD"}
+        if path.startswith("/ui/"):
+            return "static", path[len("/ui/") :], {"GET", "HEAD"}
         raise ApiError(404, "not_found", "Rota não encontrada.")
 
     def _validate_identifier(self, identifier: str) -> None:
@@ -533,6 +567,71 @@ class ApiHandler(BaseHTTPRequestHandler):
             "cooldown_remaining": round(view.cooldown_remaining, 3),
         }
 
+    def _static_target(self, relative: str) -> Path:
+        """Resolve um recurso estático confinado ao diretório ``ui/``."""
+        ui_root: Path = self.server.ui_root  # type: ignore[attr-defined]
+        if not relative:
+            raise ApiError(404, "not_found", "Recurso não encontrado.")
+        if "\x00" in relative or "\\" in relative:
+            raise ApiError(404, "not_found", "Recurso não encontrado.")
+
+        decoded = unquote(relative)
+        if (
+            not decoded
+            or "\x00" in decoded
+            or "\\" in decoded
+            or decoded.startswith("/")
+        ):
+            raise ApiError(404, "not_found", "Recurso não encontrado.")
+
+        segments = decoded.split("/")
+        if any(segment in {"", ".", ".."} for segment in segments):
+            raise ApiError(404, "not_found", "Recurso não encontrado.")
+
+        suffix = Path(decoded).suffix.lower()
+        if suffix not in STATIC_MIME:
+            raise ApiError(404, "not_found", "Recurso não encontrado.")
+
+        candidate = ui_root / decoded
+        try:
+            resolved = candidate.resolve(strict=True)
+            root = ui_root.resolve(strict=True)
+        except (OSError, RuntimeError):
+            raise ApiError(404, "not_found", "Recurso não encontrado.") from None
+
+        try:
+            resolved.relative_to(root)
+        except ValueError:
+            raise ApiError(404, "not_found", "Recurso não encontrado.") from None
+
+        if not resolved.is_file():
+            raise ApiError(404, "not_found", "Recurso não encontrado.")
+        return resolved
+
+    def _respond_static(self, relative: str) -> None:
+        target = self._static_target(relative)
+        try:
+            body = target.read_bytes()
+        except OSError:
+            raise ApiError(404, "not_found", "Recurso não encontrado.") from None
+
+        content_type = STATIC_MIME[target.suffix.lower()]
+        self.send_response(200)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Pragma", "no-cache")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Content-Security-Policy", UI_CSP)
+        self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+        self.send_header("Cross-Origin-Opener-Policy", "same-origin")
+        self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
     def _send_error(self, error: ApiError, handle: SnapshotHandle) -> None:
         view = self._view(handle)
         payload = envelope(
@@ -599,10 +698,13 @@ class ApiServer(ThreadingHTTPServer):
         address: tuple[str, int],
         provider: SnapshotProvider,
         config: Config,
+        *,
+        ui_root: Path | None = None,
     ) -> None:
         super().__init__(address, ApiHandler)
         self.provider = provider
         self.config = config
+        self.ui_root = (ui_root or UI_ROOT).resolve()
 
     def handle_error(self, request, client_address) -> None:  # noqa: ANN001
         # Nunca imprime stack trace; a resposta HTTP já é tratada pelo handler.
@@ -614,10 +716,11 @@ def create_server(
     provider: SnapshotProvider,
     *,
     port: int = DEFAULT_PORT,
+    ui_root: Path | None = None,
 ) -> ApiServer:
     if not 0 <= port <= 65535:
         raise ValueError("Porta inválida.")
-    return ApiServer((BIND_HOST, port), provider, config)
+    return ApiServer((BIND_HOST, port), provider, config, ui_root=ui_root)
 
 
 def _port(value: str) -> int:
@@ -682,10 +785,11 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Não foi possível abrir 127.0.0.1:{args.port}: {exc}", file=sys.stderr)
         return 1
     port = server.server_address[1]
-    print("AgroEco Curator API")
+    print("AgroEco Curator")
     print(f"Bind: {BIND_HOST}:{port} (somente local)")
     print(f"Base: {config.dataset_root.name}")
     print(f"Snapshot: {provider.get().snapshot_id} · regras v{snapshot.rules_version}")
+    print(f"Interface: http://{BIND_HOST}:{port}/")
     print(f"Health: http://{BIND_HOST}:{port}/api/health")
     print("Encerre com Ctrl+C.")
     try:
