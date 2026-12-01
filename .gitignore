@@ -1,0 +1,31 @@
+# Ambientes virtuais
+.venv/
+venv/
+env/
+
+# Bytecode e caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Configuração local (não versionar)
+config.local.json
+
+# Temporários, logs e artefatos de teste
+*.log
+*.tmp
+*.temp
+.coverage
+htmlcov/
+build/
+dist/
+*.egg-info/
+
+# Sistema
+.DS_Store
+Thumbs.db
+
+# Nunca versionar dados do dataset
+data/
