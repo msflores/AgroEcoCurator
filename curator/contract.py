@@ -11,6 +11,7 @@ import re
 from typing import Final
 
 SUPPORTED_RULES_VERSION: Final[str] = "0.9"
+API_VERSION: Final[str] = "1"
 
 EXPECTED_DIMENSIONS: Final[tuple[str, ...]] = (
     "factual",
