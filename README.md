@@ -4,8 +4,10 @@ Núcleo de **leitura somente leitura** da Base de Datasets Agroecológicos.
 A Fase 1 carrega a Base, relaciona exemplos e avaliações, confere hashes e
 integridade, monta um snapshot em memória e apresenta um diagnóstico pelo
 terminal. A Fase 2 expõe esse snapshot por uma **API HTTP local somente
-leitura**, com recarga manual. A Fase 3A acrescenta a **interface visual local**
-(dashboard da Visão geral) que consome exclusivamente essa API.
+leitura**, com recarga manual. A Fase 3A acrescentou a **interface visual
+local** com o dashboard da Visão geral; a Fase 3B.1 acrescenta a **lista
+pesquisável de exemplos** e a **ficha individual completa**, ambas consumindo
+exclusivamente essa API.
 
 > Não há banco de dados, escrita, edição, aprovação, PDFs ou trechos
 > protegidos. A interface e a API servem exclusivamente o snapshot já carregado.
@@ -45,16 +47,16 @@ agroeco-curator/
 │   ├── rules_bridge.py        # importação controlada de schema_rules.py
 │   └── serializers.py         # allowlists e envelopes JSON
 ├── ui/
-│   ├── index.html             # estrutura da aplicação e Visão geral
+│   ├── index.html             # estrutura da aplicação, Visão geral e Exemplos
 │   ├── styles.css             # sistema visual e responsividade
-│   ├── app.js                 # consumo da API e fluxo de recarga
+│   ├── app.js                 # rotas, consumo da API, lista, ficha e recarga
 │   └── favicon.svg            # ícone local
 ├── docs/
 │   ├── API.md                 # rotas, parâmetros, segurança e recarga
 │   ├── ARCHITECTURE.md        # decisões e fluxo de carga/API/interface
 │   ├── READ_CONTRACT.md       # contrato de leitura da Base
 │   ├── UI.md                  # navegação, áreas, recarga e capturas
-│   └── screenshots/           # capturas da Fase 3A
+│   └── screenshots/           # capturas das Fases 3A e 3B.1
 └── tests/                     # testes com unittest
 ```
 
@@ -133,23 +135,33 @@ o token em `GET /api/reload-token` e envia `POST /api/reload` com o cabeçalho
 CSRF `X-AgroEco-Reload`. Uma falha de recarga mantém o snapshot anterior e os
 indicadores já exibidos.
 
-Rotas principais: `/` (interface), `/ui/<arquivo>` (CSS, JS e ícone locais),
-`/api/health`, `/api/meta`, `/api/summary`, `/api/integrity`, `/api/examples`,
-`/api/examples/{id}`, `/api/sources`, `/api/sources/{id}`, `/api/reload-token`
-e `/api/reload`.
+Rotas principais: `/` e `/exemplos` (interface), `/exemplos/{id}` (ficha),
+`/ui/<arquivo>` (CSS, JS e ícone locais), `/api/health`, `/api/meta`,
+`/api/summary`, `/api/integrity`, `/api/examples`, `/api/examples/{id}`,
+`/api/sources`, `/api/sources/{id}`, `/api/reload-token` e `/api/reload`.
 
 Consulte [`docs/API.md`](docs/API.md) para parâmetros, envelopes, filtros,
 códigos HTTP e exemplos.
 
-## Interface local (Fase 3A)
+## Interface local (Fases 3A e 3B.1)
 
 A interface é uma aplicação estática em HTML, CSS e JavaScript, sem frameworks,
 sem Node, sem CDN e sem dependências externas.
 
-- **Visão geral** está implementada e consome `/api/health`, `/api/meta`,
-  `/api/summary` e `/api/integrity`.
-- **Exemplos**, **Fontes** e **Integridade** aparecem na navegação como áreas
-  da Fase 3B e não simulam funcionalidade.
+- **Visão geral** consome `/api/health`, `/api/meta`, `/api/summary` e
+  `/api/integrity`.
+- **Exemplos** está implementado: lista com busca, filtros, ordenação e
+  paginação no servidor; ficha individual com pergunta/resposta, metadados,
+  seis dimensões, revisão editorial, elegibilidade, direitos/risco e
+  proveniência/integridade.
+- **Fontes** e **Integridade** seguem marcados como Fase 3B.2 e não simulam
+  funcionalidade.
+- A lista nunca carrega textos integrais; a ficha preserva papéis e ordem de
+  `prompt`/`completion`.
+- `automated_pass`, revisão humana dimensional, decisão editorial, elegibilidade
+  e correspondência de hashes permanecem visualmente separados.
+- URLs diretas `/exemplos` e `/exemplos/<id>`; anterior/próximo preservam busca,
+  filtros, ordenação e página, e o retorno destaca a linha inspecionada.
 - O cabeçalho exibe commit curto da Base, versão das regras, snapshot, última
   carga, última recarga, estado da aplicação e o botão de recarga real.
 - As áreas da Visão geral separam avaliação automatizada, revisão humana
@@ -158,6 +170,7 @@ sem Node, sem CDN e sem dependências externas.
   **Não verificado**, sem promover dados não verificados.
 - A interface é responsiva (desktop primeiro) e mantém navegação por teclado,
   foco visível, `aria-live` para avisos e estado de carregamento/erro.
+- Não há botões de aprovar, rejeitar, corrigir, resolver risco ou salvar.
 
 O servidor entrega somente `/` e arquivos sob `ui/`, com allowlist de extensões
 e MIME, sem directory listing, bloqueando traversal codificado e escape por
@@ -178,7 +191,10 @@ uma integração contra a Base real. A suíte verifica que nenhum arquivo da Bas
 é criado ou modificado durante a leitura. `tests/test_ui.py` cobre entrega
 estática, traversal, symlinks, CSP, ausência de recursos externos/scripts
 inline/`innerHTML`, contrato do dashboard, acessibilidade e o fluxo real de
-recarga (sucesso, 422 e 429).
+recarga (sucesso, 422 e 429). `tests/test_ui_examples.py` cobre as rotas
+`/exemplos`, a lista com busca/filtros/ordenação/paginação, a ficha completa,
+navegação com contexto, quarentena e divergência de hash, ausência de escrita,
+XSS e o contrato responsivo.
 
 ## Garantias
 

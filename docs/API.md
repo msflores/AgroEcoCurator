@@ -80,6 +80,8 @@ respostas são JSON, com `Cache-Control: no-store`; não há
 | Método | Rota | Descrição |
 | --- | --- | --- |
 | GET | `/` | Página principal da interface (`ui/index.html`). |
+| GET | `/exemplos` | Lista pesquisável de exemplos (mesmo `ui/index.html`). |
+| GET | `/exemplos/{example_id}` | Ficha individual de exemplo (mesmo `ui/index.html`). |
 | GET | `/ui/<arquivo>` | CSS, JS e ícone locais, confinados a `ui/`. |
 | GET | `/api/health` | Estado do servidor, snapshot, commit, regras e recarga. |
 | GET | `/api/meta` | Metadados do snapshot, Git, prompts e segurança da recarga. |
@@ -98,6 +100,9 @@ cabeçalho `Allow`.
 ## Interface estática
 
 - `GET /` entrega `ui/index.html` com `Content-Type: text/html`.
+- `GET /exemplos` e `GET /exemplos/<id>` entregam o mesmo `ui/index.html`
+  (roteamento no cliente). O identificador é validado no servidor; NUL,
+  `..`, barra interna e caracteres fora do padrão retornam `400`.
 - `GET /ui/<arquivo>` entrega somente arquivos existentes dentro de `ui/`.
 - Extensões permitidas: `.html`, `.css`, `.js`, `.svg`, `.png`, `.ico` e
   `.webmanifest`, com MIME explícito.
@@ -110,9 +115,11 @@ cabeçalho `Allow`.
 - As rotas `/api/...` não são afetadas e mantêm CSP `default-src 'none'`.
 
 A interface consome `/api/health`, `/api/meta`, `/api/summary` e
-`/api/integrity` na mesma origem. O botão de recarga usa `/api/reload-token` e
-`POST /api/reload`, preservando o snapshot e os indicadores anteriores em caso
-de falha.
+`/api/integrity` na mesma origem. A lista e a ficha usam exclusivamente
+`/api/examples`; busca, filtros, ordenação e paginação são resolvidos no
+servidor. O botão de recarga usa `/api/reload-token` e `POST /api/reload`,
+preservando o snapshot e os indicadores anteriores em caso de falha e
+reconsultando a lista ou ficha ativa após sucesso.
 
 ## Lista de exemplos
 
