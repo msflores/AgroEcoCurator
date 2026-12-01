@@ -2,7 +2,8 @@
 
 API **somente leitura** sobre o snapshot em memória construído pelo carregador
 da Fase 1. Ela não lê arquivos diretamente por requisição, não escreve na Base
-de Datasets, não serve PDFs/trechos e não possui frontend.
+de Datasets e não serve PDFs/trechos. Desde a Fase 3A, o mesmo servidor entrega
+a interface estática local a partir de `ui/`.
 
 - Bind fixo: `127.0.0.1` (não configurável).
 - Porta padrão: `8765`.
@@ -78,6 +79,8 @@ respostas são JSON, com `Cache-Control: no-store`; não há
 
 | Método | Rota | Descrição |
 | --- | --- | --- |
+| GET | `/` | Página principal da interface (`ui/index.html`). |
+| GET | `/ui/<arquivo>` | CSS, JS e ícone locais, confinados a `ui/`. |
 | GET | `/api/health` | Estado do servidor, snapshot, commit, regras e recarga. |
 | GET | `/api/meta` | Metadados do snapshot, Git, prompts e segurança da recarga. |
 | GET | `/api/summary` | Contagens agregadas, estados separados e elegibilidade. |
@@ -91,6 +94,25 @@ respostas são JSON, com `Cache-Control: no-store`; não há
 
 Rotas inexistentes retornam `404`. Métodos não permitidos retornam `405` com
 cabeçalho `Allow`.
+
+## Interface estática
+
+- `GET /` entrega `ui/index.html` com `Content-Type: text/html`.
+- `GET /ui/<arquivo>` entrega somente arquivos existentes dentro de `ui/`.
+- Extensões permitidas: `.html`, `.css`, `.js`, `.svg`, `.png`, `.ico` e
+  `.webmanifest`, com MIME explícito.
+- Não há directory listing: `/ui/` e `/ui` retornam `404`.
+- São rejeitados NUL, barra invertida, caminho absoluto, segmentos vazios,
+  `.` e `..`, traversal codificado (inclusive duplo) e symlink que escape de
+  `ui/`.
+- Arquivos servidos usam `Cache-Control: no-store` e os mesmos cabeçalhos de
+  segurança, com CSP `default-src 'self'` e sem `unsafe-inline`.
+- As rotas `/api/...` não são afetadas e mantêm CSP `default-src 'none'`.
+
+A interface consome `/api/health`, `/api/meta`, `/api/summary` e
+`/api/integrity` na mesma origem. O botão de recarga usa `/api/reload-token` e
+`POST /api/reload`, preservando o snapshot e os indicadores anteriores em caso
+de falha.
 
 ## Lista de exemplos
 
@@ -264,6 +286,8 @@ curl -s -X POST \
 - Cabeçalhos `nosniff`, `X-Frame-Options: DENY`, CSP restritiva,
   `Referrer-Policy: no-referrer`, `Cross-Origin-Resource-Policy` e
   `Cross-Origin-Opener-Policy`.
+- Estáticos confinados a `ui/`, com allowlist de extensões e proteção contra
+  traversal codificado e symlink.
 - Erros sem stack traces e com caminhos absolutos sanitizados.
 
 ## Códigos de erro comuns

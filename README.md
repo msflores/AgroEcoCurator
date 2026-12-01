@@ -4,10 +4,11 @@ Núcleo de **leitura somente leitura** da Base de Datasets Agroecológicos.
 A Fase 1 carrega a Base, relaciona exemplos e avaliações, confere hashes e
 integridade, monta um snapshot em memória e apresenta um diagnóstico pelo
 terminal. A Fase 2 expõe esse snapshot por uma **API HTTP local somente
-leitura**, com recarga manual.
+leitura**, com recarga manual. A Fase 3A acrescenta a **interface visual local**
+(dashboard da Visão geral) que consome exclusivamente essa API.
 
-> Não há frontend, banco de dados, escrita, edição, aprovação, PDFs ou trechos
-> protegidos. A API serve exclusivamente o snapshot já carregado.
+> Não há banco de dados, escrita, edição, aprovação, PDFs ou trechos
+> protegidos. A interface e a API servem exclusivamente o snapshot já carregado.
 
 ## Objetivo
 
@@ -26,10 +27,10 @@ sem duplicar regras de negócio. As regras oficiais continuam em
 ```
 agroeco-curator/
 ├── run.py                     # diagnóstico CLI
-├── serve.py                   # API HTTP local (127.0.0.1)
+├── serve.py                   # API HTTP local + interface (127.0.0.1)
 ├── config.example.json        # exemplo de configuração
 ├── curator/
-│   ├── api.py                 # servidor HTTP, rotas e segurança
+│   ├── api.py                 # servidor HTTP, rotas, segurança e estáticos
 │   ├── cli.py                 # interface de linha de comando
 │   ├── config.py              # resolução do caminho da Base
 │   ├── contract.py            # contrato estrutural e versão da API
@@ -43,10 +44,17 @@ agroeco-curator/
 │   ├── report.py              # diagnóstico no terminal
 │   ├── rules_bridge.py        # importação controlada de schema_rules.py
 │   └── serializers.py         # allowlists e envelopes JSON
+├── ui/
+│   ├── index.html             # estrutura da aplicação e Visão geral
+│   ├── styles.css             # sistema visual e responsividade
+│   ├── app.js                 # consumo da API e fluxo de recarga
+│   └── favicon.svg            # ícone local
 ├── docs/
 │   ├── API.md                 # rotas, parâmetros, segurança e recarga
-│   ├── ARCHITECTURE.md        # decisões e fluxo de carga/API
-│   └── READ_CONTRACT.md       # contrato de leitura da Base
+│   ├── ARCHITECTURE.md        # decisões e fluxo de carga/API/interface
+│   ├── READ_CONTRACT.md       # contrato de leitura da Base
+│   ├── UI.md                  # navegação, áreas, recarga e capturas
+│   └── screenshots/           # capturas da Fase 3A
 └── tests/                     # testes com unittest
 ```
 
@@ -106,7 +114,7 @@ Códigos de saída:
   configuração.
 - `1`: erro inesperado.
 
-## Executar a API local
+## Executar a API e a interface local
 
 ```bash
 python3 serve.py --dataset-root ../base-datasets-agroecologicos
@@ -119,16 +127,45 @@ porta:
 python3 serve.py --dataset-root ../base-datasets-agroecologicos --port 9000
 ```
 
-O endereço de bind não é configurável. A recarga manual é feita por
-`POST /api/reload` e exige o cabeçalho CSRF `X-AgroEco-Reload`, obtido em
-`GET /api/reload-token`. Uma falha de recarga mantém o snapshot anterior.
+O endereço de bind não é configurável. Abra `http://127.0.0.1:8765/` para usar a
+interface. A recarga manual é feita pelo botão **Recarregar dados**, que obtém
+o token em `GET /api/reload-token` e envia `POST /api/reload` com o cabeçalho
+CSRF `X-AgroEco-Reload`. Uma falha de recarga mantém o snapshot anterior e os
+indicadores já exibidos.
 
-Rotas principais: `/api/health`, `/api/meta`, `/api/summary`,
-`/api/integrity`, `/api/examples`, `/api/examples/{id}`, `/api/sources`,
-`/api/sources/{id}`, `/api/reload-token` e `/api/reload`.
+Rotas principais: `/` (interface), `/ui/<arquivo>` (CSS, JS e ícone locais),
+`/api/health`, `/api/meta`, `/api/summary`, `/api/integrity`, `/api/examples`,
+`/api/examples/{id}`, `/api/sources`, `/api/sources/{id}`, `/api/reload-token`
+e `/api/reload`.
 
 Consulte [`docs/API.md`](docs/API.md) para parâmetros, envelopes, filtros,
 códigos HTTP e exemplos.
+
+## Interface local (Fase 3A)
+
+A interface é uma aplicação estática em HTML, CSS e JavaScript, sem frameworks,
+sem Node, sem CDN e sem dependências externas.
+
+- **Visão geral** está implementada e consome `/api/health`, `/api/meta`,
+  `/api/summary` e `/api/integrity`.
+- **Exemplos**, **Fontes** e **Integridade** aparecem na navegação como áreas
+  da Fase 3B e não simulam funcionalidade.
+- O cabeçalho exibe commit curto da Base, versão das regras, snapshot, última
+  carga, última recarga, estado da aplicação e o botão de recarga real.
+- As áreas da Visão geral separam avaliação automatizada, revisão humana
+  dimensional, decisão editorial e elegibilidade.
+- A Área D distingue **Verificado**, **Atenção**, **Divergência** e
+  **Não verificado**, sem promover dados não verificados.
+- A interface é responsiva (desktop primeiro) e mantém navegação por teclado,
+  foco visível, `aria-live` para avisos e estado de carregamento/erro.
+
+O servidor entrega somente `/` e arquivos sob `ui/`, com allowlist de extensões
+e MIME, sem directory listing, bloqueando traversal codificado e escape por
+symlink. A CSP da interface permite apenas recursos da própria origem; as
+respostas da API continuam com `default-src 'none'`.
+
+Consulte [`docs/UI.md`](docs/UI.md) para navegação, áreas, fluxo de recarga,
+acessibilidade e capturas de tela.
 
 ## Testes
 
@@ -138,7 +175,10 @@ PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -v
 
 Os testes usam fixtures sintéticas em diretórios temporários e também executam
 uma integração contra a Base real. A suíte verifica que nenhum arquivo da Base
-é criado ou modificado durante a leitura.
+é criado ou modificado durante a leitura. `tests/test_ui.py` cobre entrega
+estática, traversal, symlinks, CSP, ausência de recursos externos/scripts
+inline/`innerHTML`, contrato do dashboard, acessibilidade e o fluxo real de
+recarga (sucesso, 422 e 429).
 
 ## Garantias
 
@@ -148,10 +188,14 @@ uma integração contra a Base real. A suíte verifica que nenhum arquivo da Bas
 - Registros com hash de conteúdo divergente ou texto ausente/vazio vão para
   quarentena e não recebem validação de conteúdo.
 - Divergências são exibidas com IDs e motivos no diagnóstico e na API.
-- A API não serve PDFs, trechos protegidos, arquivos estáticos ou caminhos
-  absolutos.
+- A API não serve PDFs, trechos protegidos nem caminhos absolutos da Base.
+- A interface consome apenas a API local; não acessa arquivos da Base.
+- Arquivos estáticos são servidos exclusivamente de `ui/`, com validação de
+  caminho e conteúdo, e sem recursos externos.
 - As respostas identificam o snapshot usado; recargas são atômicas e mantêm o
   snapshot anterior em caso de falha.
+- O frontend cria elementos explicitamente e usa `textContent` para dados da
+  API, sem `innerHTML`, `eval`, `document.write` ou scripts inline.
 
 Consulte `docs/READ_CONTRACT.md`, `docs/ARCHITECTURE.md` e `docs/API.md` para
 detalhes.

@@ -1,12 +1,16 @@
 # Arquitetura
 
-O projeto tem duas camadas:
+O projeto tem três camadas:
 
 1. **Núcleo de leitura** (Fase 1): config, importação das regras oficiais,
    leitura/validação dos JSONL, snapshot em memória e diagnóstico CLI.
 2. **API HTTP local** (Fase 2): serve exclusivamente o snapshot, com consultas
-   filtradas e recarga manual atômica. Não há frontend, banco de dados ou
-   escrita na Base.
+   filtradas e recarga manual atômica.
+3. **Interface visual local** (Fase 3A): aplicação estática em `ui/` que
+   consome a API na mesma origem para apresentar a Visão geral.
+
+Não há banco de dados nem escrita na Base. A interface não acessa arquivos da
+Base: todo dado exibido vem da API.
 
 ## Princípios
 
@@ -51,12 +55,34 @@ serve.py
                     ├── captura de SnapshotHandle no início da requisição
                     ├── curator.query.*          # filtros, sort, paginação
                     ├── curator.serializers.*    # allowlists + envelope
+                    ├── / e /ui/*                # estáticos confinados em ui/
                     └── POST /api/reload
                           ├── CSRF + corpo/caminho/parâmetros
                           ├── exclusividade + cooldown
                           ├── loader em novo snapshot
                           └── troca atômica ou manutenção do anterior
 ```
+
+## Fluxo da interface
+
+```
+ui/index.html + ui/styles.css + ui/app.js
+  └── app.js (execução no navegador, mesma origem)
+        ├── GET /api/health
+        ├── GET /api/meta
+        ├── GET /api/summary
+        ├── GET /api/integrity
+        ├── renderização explícita (createElement + textContent)
+        └── botão Recarregar dados
+              ├── GET /api/reload-token
+              ├── POST /api/reload (X-AgroEco-Reload)
+              └── recarrega os quatro endpoints em caso de sucesso
+```
+
+A interface não recalcula regras. Ela apenas apresenta os campos já
+serializados pela API, mantendo separados avaliação automatizada, revisão
+humana dimensional, decisão editorial e elegibilidade. `content.status =
+validated` é rotulado como **Correspondência confirmada**.
 
 ## Módulos
 
@@ -75,7 +101,10 @@ serve.py
 | `provider.py` | Mantém o snapshot atual, `snapshot_id`, status, cooldown e recarga exclusiva. |
 | `query.py` | Parsing de parâmetros, busca, filtros, ordenação e paginação. |
 | `serializers.py` | Serializadores com allowlists, integridade por registro e envelopes. |
-| `api.py` | Servidor HTTP, rotas, CSRF, validação de origem e respostas de erro. |
+| `api.py` | Servidor HTTP, rotas, CSRF, validação de origem, respostas de erro e entrega estática confinada a `ui/`. |
+| `ui/index.html` | Estrutura semântica da aplicação, navegação e áreas A–E. |
+| `ui/styles.css` | Sistema visual, estados, tabelas, foco visível e responsividade. |
+| `ui/app.js` | Consumo dos endpoints, renderização com `textContent` e recarga real. |
 
 ## Snapshot em memória
 
@@ -115,9 +144,17 @@ troca a referência do `SnapshotProvider` em uma seção crítica.
   obtido em `GET /api/reload-token`.
 - Corpo da recarga limitado a 1024 bytes; corpo, query e caminho extra são
   rejeitados.
+- Estáticos: `/` entrega `ui/index.html`; `/ui/*` aceita apenas extensões e
+  MIME conhecidos; não há directory listing; NUL, barra invertida, caminho
+  absoluto, segmentos vazios/`.`/`..`, traversal codificado e escape por
+  symlink são rejeitados.
 - Respostas com `no-store`, `nosniff`, CSP restritiva, `DENY` de frame e
   políticas de origem cruzada.
+- A CSP da interface usa `default-src 'self'` (sem `unsafe-inline`); as
+  respostas da API mantêm `default-src 'none'`.
 - Erros sem stack trace e com caminhos absolutos sanitizados.
+- O frontend não usa `innerHTML` para dados dinâmicos, `eval`,
+  `document.write` ou scripts inline, e não referencia recursos externos.
 
 ## Política de falhas
 
@@ -147,5 +184,9 @@ troca a referência do `SnapshotProvider` em uma seção crítica.
 - `tests/test_api.py` cobre rotas, filtros, paginação, serialização, estados
   separados, fontes, erros, CSRF, origem, Host, cabeçalhos, recarga, cooldown,
   concorrência, consistência de snapshot e ausência de escrita.
-- `tests/test_real_dataset.py` e `RealBaseApiTest` executam contra a Base real
-  e comparam tamanho/mtime/hash antes e depois.
+- `tests/test_ui.py` cobre entrega de `/`, CSS/JS/SVG, CSP, traversal,
+  symlinks, ausência de recursos externos/scripts inline/`innerHTML`, contrato
+  do dashboard, acessibilidade e fluxo real de recarga (sucesso, 422 e 429),
+  inclusive contra a Base real.
+- `tests/test_real_dataset.py` e `RealBaseApiTest`/`RealBaseUiTest` executam
+  contra a Base real e comparam tamanho/mtime/hash antes e depois.
