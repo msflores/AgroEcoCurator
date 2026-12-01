@@ -5,4 +5,4 @@ import sys
 # Reforça a ausência de bytecode também no caminho ``python3 -m curator``.
 sys.dont_write_bytecode = True
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
